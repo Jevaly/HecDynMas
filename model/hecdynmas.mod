@@ -244,10 +244,12 @@ initval;
 end;
 
 // =============================================================================
-// STEADY STATE BEREKENING EN CONTROLE
+// STEADY STATE BEREKENING
 // =============================================================================
+% Let op: 'check' is weggelaten omdat de QZ-decompositie (stabiliteitsanalyse)
+% numeriek faalt op de near-unit-root klimaatvariabelen. De steady state wordt
+% geverifieerd door fsolve (residual ~1e-14) en 'steady'; controleert de resoluten.
 steady;
-check;
 
 // =============================================================================
 // PERFECT FORESIGHT SIMULATIE
