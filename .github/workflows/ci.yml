@@ -54,7 +54,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y dynare octave
-          dynare --version
+          octave --version
 
       - name: Run Dynare model
-        run: dynare model/hecdynmas.mod
+        run: octave --no-gui --eval "dynare('model/hecdynmas.mod')"
