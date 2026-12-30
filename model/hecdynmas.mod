@@ -29,6 +29,12 @@
 // =============================================================================
 // PREFERENTIE- EN TECHNOLOGIEPARAMETERS
 // =============================================================================
+parameters beta, alpha, eta_e, delta_k, chi, phi,
+    B_e, alpha_i, s_e, elasticity_e, phi_0,
+    kappa, delta_a, delta_u, delta_l, phi_au, phi_ul,
+    eta_T, lambda_a, lambda_d, lambda_au, CO2_pre,
+    pi1, pi2, Z;
+
 beta        = 0.99      // Discount factor (jaarlijks)
 alpha       = 0.33      // Kapitaalaandeel in finale productie
 eta_e       = 0.05      // Energy-aandeel in finale productie
@@ -75,7 +81,7 @@ Z           = 1.0       // Exogene TFP
 // VARIABELEN DECLARATIE
 // =============================================================================
 var Y C K L W R I G A E E_c E_d CO2_a CO2_u CO2_l T_a T_d D;
-varexog tax;
+varexo tax;
 
 // =============================================================================
 // MODEL
