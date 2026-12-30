@@ -120,6 +120,16 @@ const parameterDefinitions = [
     description: 'Belasting op consumptie. Maakt consumptie duurder ten opzichte van sparen en vrije tijd.'
   },
   {
+    key: 'rho_a',
+    label: 'Pensioenvervangingspercentage',
+    symbol: 'ρ_a',
+    min: 0.0,
+    max: 1.0,
+    step: 0.05,
+    value: 0.5,
+    description: 'Netto pensioenvervangingspercentage van het PAYG-systeem. Het pensioen van gepensioneerden (j=10..12) is rho_a keer het gemiddelde netto arbeidsinkomen van werkenden.'
+  },
+  {
     key: 'tax_shock',
     label: 'Koolstofbelasting',
     symbol: 'tax',
@@ -143,8 +153,20 @@ const variableDefinitions = {
     description: 'Totale productie in het model, bepaald door technologie, kapitaal, arbeid en energie. Klimaatschade verlaagt via TFP (A) de productiviteit.'
   },
   C: {
-    label: 'Consumentenconsumptie',
-    description: 'Consumptie van het huishouden. Hangt af van output, investeringen en overheidsbestedingen.'
+    label: 'Aggregate consumptie',
+    description: 'Totale consumptie van alle 12 generaties samen (C = som van c1..c12).'
+  },
+  K: {
+    label: 'Kapitaalvoorraad',
+    description: 'Aggregaat kapitaal, gelijk aan het totale vermogen (sparen) van alle leefende generaties: K = som van om1..om11.'
+  },
+  c1: {
+    label: 'Consumptie generatie 1 (jong)',
+    description: 'Consumptie van de jongste werkende generatie. In het OLG-model verschilt de consumptie per levensfase.'
+  },
+  c12: {
+    label: 'Consumptie generatie 12 (oud)',
+    description: 'Consumptie van de oudste, gepensioneerde generatie. Vergelijken met c1 toont de consumptie over de levensloop.'
   },
   E_d: {
     label: 'Dirty energy',
@@ -166,13 +188,13 @@ const variableDefinitions = {
     label: 'Vegetatie-koolstof',
     description: 'Koolstofvoorraad in vegetatie (GtC). Groeit door CO₂-opname en overheidsinvesteringen (regrowth), en wordt afgebroken naar detritus en bodem.'
   },
-  U: {
-    label: 'Periode-nut',
-    description: 'Nut van het huishouden per periode: log-consumptie, min de last van arbeid, plus de waarde van vegetatie (ν·ln C_v).'
+  pp: {
+    label: 'PAYG-pensioen',
+    description: 'Pensioen per gepensioneerde generatie (j=10..12), gefinancierd door de werkende generaties (PAYG).'
   }
 };
 
-const chartVariables = ['Y', 'C', 'E_d', 'CO2_a', 'T_a', 'D', 'C_v', 'U'];
+const chartVariables = ['Y', 'C', 'K', 'E_d', 'CO2_a', 'T_a', 'D', 'C_v', 'c1', 'c12', 'pp'];
 const controlsElement = document.getElementById('controls');
 const statusElement = document.getElementById('status');
 const chartsElement = document.getElementById('charts');

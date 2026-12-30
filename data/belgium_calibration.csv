@@ -3,8 +3,8 @@ beta,0.95,Discount factor (annual),Standard DSGE
 capital_share,0.33,Capital share in final production,"Jansen (2020) / Kotlikoff et al. (2019)"
 eta_e,0.05,Energy share in final production,Calibrated
 delta_k,0.08,Capital depreciation (annual),Standard (8% per year)
-chi,2.0,Leisure/labor parameter in utility,Calibrated
-phi,1.0,Inverse Frisch elasticity of labor,Standard
+chi,2.0,Relative preference for leisure (gamma_j) in OLG utility,Calibrated
+theta,2.0,Inverse intertemporal elasticity of substitution in leisure (CRRA),"Van Lysebettens (2023), eq. 13"
 nu_veg,0.1,Relative preference for vegetation in utility (eq. 13),"Van Lysebettens (2023), UGent"
 B_e,1.0,Energy technology parameter,Normalized
 energy_capital_share,0.33,Capital share in energy production,Same as final sector
@@ -41,3 +41,4 @@ tau_c,0.05,Consumption tax (eq. 14),"Van Lysebettens (2023), eq. 14"
 g_y,0.02,Productive investment in clean technology (share of Y) (eq. 19-20),"Van Lysebettens (2023), eq. 20"
 g_v,0.01,Productive investment in vegetation / regrowth (share of Y) (eq. 19-20),"Van Lysebettens (2023), par. 6.3"
 g_c,0.10,Government consumption (share of Y) (eq. 19),"Van Lysebettens (2023), eq. 19"
+rho_a,0.5,PAYG pension net replacement rate (wage-indexed simplification of eq. 16),"Van Lysebettens (2023), eq. 16"

@@ -7,37 +7,42 @@ else
   M = M_;
 end
 NumberOfParameters = M.param_nbr;
+P = struct;
 for ii = 1:NumberOfParameters
   if iscell(M.param_names)
     paramname = M.param_names{ii};
   else
     paramname = deblank(M.param_names(ii,:));
   end
-  eval([paramname ' = M.params(' int2str(ii) ');']);
+  P.(paramname) = M.params(ii);
 end
 params = M.params;
 check = 0;
 tax = exo(1);
-tfp = ys(10);
-for iter = 1:1000
-  [output,consumption,capital,labor,wage,rental,investment,government,government_v,energy,energy_clean,energy_dirty,transfer] = economic_steady_state(tfp,tax,beta,capital_share,eta_e,delta_k,chi,phi,B_e,energy_capital_share,s_e,phi_0,elasticity_e,land_elast,h_e,H_bar,tau_w,tau_k,tau_c,g_y,g_v,g_c);
-  [co2_atm,co2_upper,co2_lower,temp_atm,temp_deep,damage,tfp_new,veg,detritus,soil] = climate_steady_state(energy_dirty,government_v,kappa,phi_au,phi_ul,delta_a,delta_u,delta_l,phi_aq,delta_v,delta_d,delta_s,phi_luc,conv_gv,h_e,H_bar,eta_T,lambda_a,lambda_d,lambda_au,CO2_pre,nu_d,T_star,Z_ref,Z);
-  utility = log(consumption)-chi*labor^(1+phi)/(1+phi)+nu_veg*log(veg);
-  ys_new = [output;consumption;capital;labor;wage;rental;investment;government;government_v;tfp_new;energy;energy_clean;energy_dirty;co2_atm;co2_upper;co2_lower;temp_atm;temp_deep;damage;veg;detritus;soil;utility;transfer];
-  if any(~isfinite(ys_new)) || output <= 0 || consumption <= 0 || capital <= 0 || labor <= 0 || energy <= 0 || energy_clean < 0 || tfp_new <= 0 || veg <= 0
-    check = 1;
+P.Z_ref = 0.02+0.98*exp(-P.nu_d*P.T_star^2);
+
+% fsolve met restarts; Octave-options met fallback voor MATLAB
+x = ys;
+fval = ones(57,1)*Inf;
+for restart=1:10
+  try
+    options.MaxIter = 3000;
+    options.TolFun = 1e-12;
+    options.TolX = 1e-12;
+    [x,fval] = fsolve(@(xx) steady_residual(xx,P,tax), x, options);
+  catch
+    [x,fval] = fsolve(@(xx) steady_residual(xx,P,tax), x);
+  end
+  if norm(fval) < 1e-8
     break;
   end
-  fprintf('Steady-state iteratie %d: A = %.12f\n',iter,tfp_new);
-  if max(abs(ys_new-ys)) < 1e-10
-    ys = ys_new;
-    break;
-  end
-  ys = ys_new;
-  tfp = tfp_new;
-  if iter == 1000
-    check = 1;
-  end
+end
+ys = x;
+if norm(fval) > 1e-6 || any(~isfinite(ys))
+  check = 1;
+  fprintf('Steady-state fsolve niet geconvergeerd: residual = %.3e\n',norm(fval));
+else
+  fprintf('Steady-state fsolve geconvergeerd: residual = %.3e\n',norm(fval));
 end
 if nargout >= 3
   out2 = params;
@@ -47,69 +52,66 @@ elseif nargout == 2
 end
 end
 
-function [output,consumption,capital,labor,wage,rental,investment,government,government_v,energy,energy_clean,energy_dirty,transfer] = economic_steady_state(tfp,tax,beta,capital_share,eta_e,delta_k,chi,phi,B_e,energy_capital_share,s_e,phi_0,elasticity_e,land_elast,h_e,H_bar,tau_w,tau_k,tau_c,g_y,g_v,g_c)
-rental = (1/beta-1)/(1-tau_k);
-capital_over_output = capital_share/rental;
-alpha_k = capital_share+energy_capital_share*eta_e;
-H_e = h_e*H_bar;
-y_per_labor = (tfp*B_e^eta_e*H_e^(land_elast*eta_e)*s_e^eta_e*capital_over_output^alpha_k)^(1/(1-alpha_k));
-g_total = g_y+g_v+g_c;
-c_share = (1-g_total)-delta_k*capital_over_output;
-labor_power = (1-capital_share-eta_e)*(1-tau_w)/(chi*(1+tau_c)*c_share);
-if ~isfinite(labor_power) || labor_power <= 0 || c_share <= 0
-  output = NaN;
-  consumption = NaN;
-  capital = NaN;
-  labor = NaN;
-  wage = NaN;
-  rental = NaN;
-  investment = NaN;
-  government = NaN;
-  government_v = NaN;
-  energy = NaN;
-  energy_clean = NaN;
-  energy_dirty = NaN;
-  transfer = NaN;
-  return;
+function res = steady_residual(x,P,tax)
+c=x(1:12); omega=x(13:23); n=x(24:32);
+L=x(33);C=x(34);K=x(35);W=x(36);R=x(37);Y=x(38);A=x(39);E=x(40);E_c=x(41);E_d=x(42);pi_E=x(43);I=x(44);G=x(45);G_v=x(46);z=x(47);pp=x(48);
+CO2_a=x(49);CO2_u=x(50);CO2_l=x(51);C_v=x(52);C_d=x(53);C_s=x(54);T_a=x(55);T_d=x(56);D=x(57);
+res = zeros(57,1); k=0;
+gross = (1-P.delta_k)+R*(1-P.tau_k);
+% Euler j=1..11
+for j=1:11
+  k=k+1; res(k) = 1/c(j) - P.beta*gross/c(j+1);
 end
-labor = labor_power^(1/(phi+1));
-output = y_per_labor*labor;
-capital = capital_over_output*output;
-consumption = c_share*output;
-investment = delta_k*capital;
-government = g_total*output;
-government_v = g_v*output;
-wage = (1-capital_share-eta_e)*output/labor;
-energy = B_e*H_e^land_elast*(s_e*capital)^energy_capital_share*(s_e*labor)^(1-energy_capital_share);
-energy_dirty = phi_0*(1+tax)^(-elasticity_e)*energy;
-energy_clean = energy-energy_dirty;
-transfer = tau_w*wage*labor+tau_k*rental*capital+tau_c*consumption+tax*energy_dirty-government;
+% Begroting j=1..12 (incl. pi_E/12 per cohort)
+for j=1:12
+  k=k+1;
+  if j==1
+    res(k) = (1+P.tau_c)*c(1) + omega(1) - (1-P.tau_w)*W*n(1) - z - pi_E/12;
+  elseif j<=9
+    res(k) = (1+P.tau_c)*c(j) + omega(j) - (1-P.tau_w)*W*n(j) - z - pi_E/12 - gross*omega(j-1);
+  elseif j<=11
+    res(k) = (1+P.tau_c)*c(j) + omega(j) - pp - z - pi_E/12 - gross*omega(j-1);
+  else
+    res(k) = (1+P.tau_c)*c(12) - pp - z - pi_E/12 - gross*omega(11);
+  end
 end
-
-function [co2_atm,co2_upper,co2_lower,temp_atm,temp_deep,damage,tfp_new,veg,detritus,soil] = climate_steady_state(energy_dirty,government_v,kappa,phi_au,phi_ul,delta_a,delta_u,delta_l,phi_aq,delta_v,delta_d,delta_s,phi_luc,conv_gv,h_e,H_bar,eta_T,lambda_a,lambda_d,lambda_au,CO2_pre,nu_d,T_star,Z_ref,Z)
-emissions = kappa*energy_dirty;
-H_v = (1-h_e)*H_bar;
-carbon_matrix = [phi_aq*H_v+phi_au+delta_a,-phi_au,0,0,0,0;
-                 -phi_au,phi_au+phi_ul+delta_u,-phi_ul,0,0,0;
-                 0,-phi_ul,phi_ul+delta_l,0,0,0;
-                 -phi_aq*H_v,0,0,delta_v+phi_luc*h_e*H_bar,0,0;
-                 0,0,0,-delta_v,delta_d,0;
-                 0,0,0,0,-delta_d,delta_s];
-carbon_rhs = [emissions;0;0;conv_gv*government_v;0;0];
-carbon = carbon_matrix\carbon_rhs;
-co2_atm = carbon(1);
-co2_upper = carbon(2);
-co2_lower = carbon(3);
-veg = carbon(4);
-detritus = carbon(5);
-soil = carbon(6);
-forcing = eta_T*log(1+co2_atm/CO2_pre);
-temperature_matrix = [lambda_a+lambda_au,-lambda_au;
-                      -lambda_au,lambda_au+lambda_d];
-temperature = temperature_matrix\[forcing;0];
-temp_atm = temperature(1);
-temp_deep = temperature(2);
-Z_current = 0.02+0.98*exp(-nu_d*(temp_atm-T_star)^2);
-damage = 1-Z_current/Z_ref;
-tfp_new = (1-damage)*Z;
+% Arbeidsofferte j=1..9
+for j=1:9
+  k=k+1; res(k) = P.chi*c(j)*(1+P.tau_c)*(1-n(j))^(-P.theta) - W*(1-P.tau_w);
+end
+% Aggregatie
+k=k+1; res(k) = L - sum(n);
+k=k+1; res(k) = C - sum(c);
+k=k+1; res(k) = K - sum(omega);
+% Finale sector en energy
+k=k+1; res(k) = Y - A*K^P.capital_share*L^(1-P.capital_share-P.eta_e)*E^P.eta_e;
+k=k+1; res(k) = R - P.capital_share*Y/K;
+k=k+1; res(k) = W - (1-P.capital_share-P.eta_e)*Y/L;
+k=k+1; res(k) = E - P.B_e*(P.h_e*P.H_bar)^P.land_elast*(P.s_e*K)^P.energy_capital_share*(P.s_e*L)^(1-P.energy_capital_share);
+k=k+1; res(k) = E_d - P.phi_0*(1+tax)^(-P.elasticity_e)*E;
+k=k+1; res(k) = E_c - (E-E_d);
+% Energiesectorwinst
+k=k+1; res(k) = pi_E - (P.eta_e*Y - tax*E_d);
+% Investering (steady state: I = delta_k*K)
+k=k+1; res(k) = I - P.delta_k*K;
+% Overheid
+k=k+1; res(k) = G - (P.g_y+P.g_v+P.g_c)*Y;
+k=k+1; res(k) = G_v - P.g_v*Y;
+k=k+1; res(k) = pp - P.rho_a*(1-P.tau_w)*W*L/9;
+k=k+1; res(k) = z - (P.tau_w*W*L + P.tau_k*R*K + P.tau_c*C + tax*E_d - G - 3*pp)/12;
+% Koolstofcyclus
+emissions = P.kappa*E_d; H_v=(1-P.h_e)*P.H_bar;
+k=k+1; res(k) = P.phi_aq*H_v*CO2_a + P.phi_au*(CO2_a-CO2_u) + P.delta_a*CO2_a - emissions;
+k=k+1; res(k) = -P.phi_au*(CO2_a-CO2_u) + P.phi_ul*(CO2_u-CO2_l) + P.delta_u*CO2_u;
+k=k+1; res(k) = -P.phi_ul*(CO2_u-CO2_l) + P.delta_l*CO2_l;
+k=k+1; res(k) = -P.phi_aq*H_v*CO2_a + (P.delta_v+P.phi_luc*P.h_e*P.H_bar)*C_v - P.conv_gv*G_v;
+k=k+1; res(k) = -P.delta_v*C_v + P.delta_d*C_d;
+k=k+1; res(k) = -P.delta_d*C_d + P.delta_s*C_s;
+% Temperatuur
+forcing = P.eta_T*log(1+CO2_a/P.CO2_pre);
+k=k+1; res(k) = (P.lambda_a+P.lambda_au)*T_a - P.lambda_au*T_d - forcing;
+k=k+1; res(k) = -P.lambda_au*T_a + (P.lambda_au+P.lambda_d)*T_d;
+% Damage en TFP
+k=k+1; res(k) = D - (1-(0.02+0.98*exp(-P.nu_d*(T_a-P.T_star)^2))/P.Z_ref);
+k=k+1; res(k) = A - (1-D)*P.Z;
 end

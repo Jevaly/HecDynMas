@@ -29,6 +29,7 @@ DEFAULT_PARAMETERS = {
     "tau_w": 0.20,
     "tau_k": 0.10,
     "tau_c": 0.05,
+    "rho_a": 0.5,
     "tax_shock": 0.05,
 }
 
@@ -45,6 +46,7 @@ PARAMETER_RANGES = {
     "tau_w": (0.0, 0.50),
     "tau_k": (0.0, 0.50),
     "tau_c": (0.0, 0.30),
+    "rho_a": (0.0, 1.0),
     "tax_shock": (0.0, 0.20),
 }
 

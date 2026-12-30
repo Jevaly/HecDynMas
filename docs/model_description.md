@@ -1,229 +1,191 @@
-# HecDynMas — Modeldocumentatie (v2)
+# HecDynMas — Modeldocumentatie (v3, OLG)
 
 ## Overzicht
 
-HecDynMas is een geïntegreerd macro-economisch/ecologisch model dat een Dynare DSGE-kern combineert met een Hector-geïnspireerde klimaatmodule. De structuur volgt de masterdissertatie van **J. Van Lysebettens (UGent, 2022–2023)**, die zelf bouwt op Kotlikoff et al. (2019, 2021), Jansen (2020), Hector (Hartin et al. 2015) en Krusell & Smith (2022).
+HecDynMas is een geïntegreerd macro-economisch/ecologisch model dat een Dynare DSGE-kern combineert met een Hector-geïnspireerde klimaatmodule. Versie **v3** implementeert de **overlapping-generations (OLG)**-structuur van de masterdissertatie van **J. Van Lysebettens (UGent, 2022–2023)**, die bouwt op Kotlikoff et al. (2019, 2021), Jansen (2020), Hector (Hartin et al. 2015) en Krusell & Smith (2022).
 
-Versie v2 breidt de klimaat- en overheidsmodules uit volgens de dissertatie, terwijl de economische kern een representatieve agent blijft. De volledige OLG-structuur is een volgende stap (zie "Toekomstige verbeteringen").
+Het model telt **57 vergelijkingen** en **57 variabelen**: 12 generatie-consumpties, 11 vermogens, 9 arbeidsaanbod-variabelen, aggregaten, productie, overheid en de klimaatmodule.
 
-## Modelstructuur
+## Demografie en huishoudens
 
-### 1. Huishoudens
+### 1. Levensloop
 
-Het huishouden maximaliseert het nut over consumptie, arbeid en vegetatie:
-
-```
-U_t = ln(C_t) - chi * L_t^(1+phi)/(1+phi) + nu_veg * ln(C_v,t)
-```
-
-De vegetatie-term (`nu_veg * ln(C_v)`) volgt eq. 13 uit de dissertatie: het nut hangt af van de vegetatievoorraad in de regio als fysieke proxy voor milieuwelvaart. Omdat C_v exogeen is voor het huishouden, verandert deze term geen optimale beslissing, maar wel het welzijn.
-
-Optimale voorwaarden met belastingen:
+Elk huishouden leeft **12 perioden** (j = 1..12), werkt in **j = 1..9** en is **gepensioneerd in j = 10..12** (pensionering na de 9e periode, leeftijd 65). Er zijn geen erfenissen:
 
 ```
-// Euler vergelijking (kapitaalbelasting tau_k)
-1/C_t = beta * (1 + R_{t+1}*(1-tau_k)) * 1/C_{t+1}
-
-// Arbeidsofferte (loonbelasting tau_w, consumptiebelasting tau_c)
-W_t*(1-tau_w) = chi * L_t^phi * C_t * (1+tau_c)
+omega_0 = 0   (instap zonder vermogen)
+omega_12 = 0  (overlijden zonder vermogen)
 ```
 
-### 2. Finale Sector (eq. 2)
+### 2. Nut (eq. 13)
 
-Cobb-Douglas productie met energy als input:
+Het nut over de levensloop is:
+
+```
+U_t = sum_{i=1}^{12} beta^(i-1) * [ ln(c_{i,t+i-1}) + chi * (l_{i,t+i-1})^(1-theta)/(1-theta) + nu_veg * ln(C_v) ]
+```
+
+met vrije tijd `l = 1 - n` (tijdsbudget genormaliseerd op 1). De vegetatie-term (`nu_veg * ln(C_v)`) is een fysieke proxy voor milieuwelvaart. Omdat C_v exogeen is voor het huishouden, verandert deze term geen optimale beslissing, maar wel het welzijn.
+
+### 3. Begrotingsvergelijking per generatie (eq. 14)
+
+```
+(1+tau_c)*c_{j,t} + omega_{j,t} = (1-tau_w)*W_t*n_{j,t} + pp_t*1_{j>=10} + z_t + pi_E,t/12 + gross_t * omega_{j-1,t-1}
+```
+
+met `gross_t = (1-delta_k) + R_t*(1-tau_k)` de bruto terugverdient op vermogen. De energiesectorwinst `pi_E/12` wordt gelijkelijk aan alle 12 cohorten uitgekeerd (dit houdt de goederenmarkt sluitend, zie "Walras" below).
+
+### 4. Euler-vergelijkingen (consumptiesmoothing)
+
+Voor j = 1..11:
+
+```
+1/c_{j,t} = beta * gross_{t+1} * 1/c_{j+1,t+1}
+```
+
+### 5. Arbeidsofferte werkenden (j = 1..9)
+
+CRRA-vrije tijd:
+
+```
+chi * c_{j,t} * (1+tau_c) * (1-n_{j,t})^(-theta) = W_t * (1-tau_w)
+```
+
+### 6. PAYG-pensioen (eq. 16, vereenvoudigd)
+
+```
+pp_t = rho_a * (1-tau_w) * W_t * L_t / 9
+```
+
+Dit is een wage-geindexeerde vereenvoudiging: het pensioen is `rho_a` keer het gemiddelde netto arbeidsinkomen van werkenden. De dissertatie gebruikt een volledige lag-gebaseerde formule met eerdere verdiensten; die is toekomstige versie.
+
+## Productie
+
+### Finale sector (eq. 2)
 
 ```
 Y_t = A_t * K_t^capital_share * L_t^(1-capital_share-eta_e) * E_t^eta_e
+R_t = capital_share * Y_t / K_t
+W_t = (1-capital_share-eta_e) * Y_t / L_t
 ```
 
-Factor vraag:
-
-```
-R_t = capital_share * Y_t / K_t          (bruto huurprijs)
-W_t = (1-capital_share-eta_e) * Y_t / L_t (loon)
-```
-
-Kapitaalaccumulatie:
-
-```
-K_t = (1-delta_k)*K_{t-1} + I_{t-1}
-```
-
-### 3. Energy Sector en Land (eq. 6–7, reduce-vorm)
-
-Total energy productie uit kapitaal, arbeid en energy-land `H_e = h_e * H_bar`:
+### Energy sector (reduce-vorm)
 
 ```
 E_t = B_e * (h_e*H_bar)^land_elast * (s_e*K_t)^energy_capital_share * (s_e*L_t)^(1-energy_capital_share)
-```
-
-Clean/dirty split (door koolstofbelasting beïnvloed):
-
-```
 E_d,t = phi_0 * (1+tax_t)^(-elasticity_e) * E_t
 E_c,t = E_t - E_d,t
 ```
 
-**Landcompetitie:** de totale landvoorraad `H_bar` is vast. Het aandeel `h_e` gaat naar energy productie; de rest `(1-h_e)*H_bar` blijft beschikbaar voor vegetatie. Energy-land veroorzaakt landgebruikswijziging (LUC) die de vegetatievoorraad vermindert (par. 3.2.2 en 3.3.2.4 dissertatie). De dissertatie werkt de endogene landallocatie nog uit; v2 gebruikt daarom een exogeen landaandeel.
-
-### 4. Overheid (eq. 19–20)
-
-Gebalanceerde begroting, geen publieke schuld. Bestedingen:
+### Energiesectorwinst (Walras-sluiting)
 
 ```
-G_t   = (g_y + g_v + g_c) * Y_t   (clean tech + vegetatie + consumptie)
-G_v,t = g_v * Y_t                  (investering in vegetatie: "regrowth")
+pi_E,t = eta_e * Y_t - tax_t * E_d,t
 ```
 
-Lump-sum transfer `z_t` sluit de begroting:
+De energiesectorwinst gaat naar de huishoudens (`pi_E/12` per cohort). Dit is nodig omdat de energiesector reduce-vorm is: zonder deze winstinkomsten in de huishoudbegrotingen sluit de goederenmarkt niet (Walras' wet). Met deze sluiting geldt `Y = C + I + G` als gevolg van de overige vergelijkingen.
+
+### Aggregatie en kapitaal
 
 ```
-z_t = tau_w*W_t*L_t + tau_k*R_t*K_t + tau_c*C_t + tax_t*E_d,t - G_t
+L_t = sum_{j=1}^{9} n_{j,t}          (aggregate arbeid)
+C_t = sum_{j=1}^{12} c_{j,t}         (aggregate consumptie)
+K_t = sum_{j=1}^{11} omega_{j,t-1}   (aggregate kapitaal = vorig periode vermogen)
+I_t = K_{t+1} - (1-delta_k)*K_t      (investering)
 ```
 
-De inkomsten bevatten de loonbelasting (werknemer), kapitaalbelasting, consumptiebelasting en de CO₂-belasting op dirty energy. De dissertatie kent ook een werkgevers loonbelasting (τ_p) en pensioenen (PAYG); die volgen in de OLG-versie.
+## Overheid (eq. 19–20)
 
-Hulpbronbeperking:
-
-```
-Y_t = C_t + I_t + G_t
-```
-
-### 5. Klimaatmodule
-
-#### 5.1 Atmosferische en oceanische koolstofcyclus
+Gebalanceerde begroting, geen publieke schuld:
 
 ```
-CO2_a,t = CO2_a,t-1 + kappa*E_d,t - phi_aq*(1-h_e)*H_bar*CO2_a,t-1
-          - phi_au*(CO2_a,t-1 - CO2_u,t-1) - delta_a*CO2_a,t-1
-CO2_u,t = CO2_u,t-1 + phi_au*(CO2_a,t-1 - CO2_u,t-1)
-          - phi_ul*(CO2_u,t-1 - CO2_l,t-1) - delta_u*CO2_u,t-1
+G_t   = (g_y + g_v + g_c) * Y_t     (clean tech + vegetatie + consumptie)
+G_v,t = g_v * Y_t                    (investering in vegetatie: "regrowth")
+pp_t  = rho_a * (1-tau_w) * W_t * L_t / 9   (PAYG-pensioen per gepensioneerde)
+z_t   = (tau_w*W_t*L_t + tau_k*R_t*K_t + tau_c*C_t + tax_t*E_d,t - G_t - 3*pp_t) / 12
+```
+
+Er zijn 3 gepensioneerde cohorten (j=10..12), daarom `3*pp_t` in de begroting, en 12 cohorten die elk `z_t` ontvangen.
+
+## Klimaatmodule
+
+### Atmosferische en oceanische koolstofcyclus
+
+```
+CO2_a,t = CO2_a,t-1 + kappa*E_d,t - phi_aq*(1-h_e)*H_bar*CO2_a,t-1 - phi_au*(CO2_a,t-1 - CO2_u,t-1) - delta_a*CO2_a,t-1
+CO2_u,t = CO2_u,t-1 + phi_au*(CO2_a,t-1 - CO2_u,t-1) - phi_ul*(CO2_u,t-1 - CO2_l,t-1) - delta_u*CO2_u,t-1
 CO2_l,t = CO2_l,t-1 + phi_ul*(CO2_u,t-1 - CO2_l,t-1) - delta_l*CO2_l,t-1
 ```
 
-Emissies (`kappa*E_d`) komen in de atmosfeer; vegetatie neemt CO₂ op (`phi_aq`); de oceanen volgen via twee boxen.
+### Terrestrische koolstofcyclus (eq. 1)
 
-#### 5.2 Terrestrische koolstofcyclus (eq. 1)
-
-Drie pools naar Hector: vegetatie `C_v`, detritus `C_d` en bodem `C_s`:
+Drie pools: vegetatie `C_v`, detritus `C_d` en bodem `C_s`:
 
 ```
-C_v,t = C_v,t-1 + phi_aq*(1-h_e)*H_bar*CO2_a,t-1     (CO2-opname / NPP)
-        - delta_v*C_v,t-1                              (afbraak)
-        - phi_luc*h_e*H_bar*C_v,t-1                    (landgebruik, LUC)
-        + conv_gv*G_v,t                                (regrowth-investering)
+C_v,t = C_v,t-1 + phi_aq*(1-h_e)*H_bar*CO2_a,t-1 - delta_v*C_v,t-1 - phi_luc*h_e*H_bar*C_v,t-1 + conv_gv*G_v,t
 C_d,t = C_d,t-1 + delta_v*C_v,t-1 - delta_d*C_d,t-1
 C_s,t = C_s,t-1 + delta_d*C_d,t-1 - delta_s*C_s,t-1
 ```
 
-Dit is de reduce-vorm van eq. 1 (`F_L = Σ(NPP_i - RH_i) - LUC`): CO₂-opname door vegetatie is de netto landflux, LUC daalt de vegetatie vanwege energy-land, en de regrowth-investering `G_v` legt extra koolstof vast in vegetatie.
-
-#### 5.3 Temperatuur (tweeboks)
+### Temperatuur (tweeboks) en damage (Krusell & Smith, eq. 11–12)
 
 ```
 T_a,t = T_a,t-1 + eta_T*ln(1+CO2_a,t/CO2_pre) - lambda_a*T_a,t-1 + lambda_au*(T_d,t-1 - T_a,t-1)
 T_d,t = T_d,t-1 + lambda_au*(T_a,t-1 - T_d,t-1) - lambda_d*T_d,t-1
+D_t   = 1 - (0.02 + 0.98*exp(-nu_d*(T_a,t - T_star)^2)) / Z_ref
+A_t   = (1 - D_t) * Z
 ```
 
-#### 5.4 Damage Functie (Krusell & Smith 2022, eq. 11–12)
+## Steady state en simulatie
 
-In plaats van de DICE-vierdegraadsfunctie gebruikt v2 de Gaussische damage functie:
+### Numerieke steady state
 
-```
-Z(T)   = 0.02 + 0.98 * exp(-nu_d * (T_a - T_star)^2)
-D_t    = 1 - Z(T_a,t) / Z_ref,   met Z_ref = Z(T_star)  (referentie 1900)
-A_t    = (1 - D_t) * Z                              (TFP)
-```
+De steady state wordt **numeriek** berekend met `fsolve` in `hecdynmas_steadystate.m` (57 vergelijkingen, 57 onbekenden). De initiële waarden in het `.mod`-bestand zijn de steady state bij `tax = 0`; `fsolve` convergeert vanuit daar naar de steady state bij elke parameterwaarde.
 
-Met `T_star = 0` is de pre-industriële temperatuur optimaal en neemt de schade monotoon toe met opwarming. De asymmetrische versie met `nu+` en `nu-` (eq. 11) is toekomstige versie.
+### Perfect foresight simulatie
 
-## Koppeling Economie-Klimaat
+Het model berekent een initiële steady state bij `tax = 0` en een terminale steady state bij `tax = 0.05`, en simuleert daarna de overgang over 200 perioden.
 
-De koppeling verloopt via drie kanalen (par. 3.1 dissertatie):
+### Steady-state karakteristiek (tax = 0)
 
-1. **Emissies → CO₂**: dirty energy productie genereert emissies (`kappa*E_d`)
-2. **CO₂ → Temperatuur**: hoge CO2-concentratie → hogere temperatuur
-3. **Temperatuur → Damage → TFP**: hogere temperatuur → hogere damage → lagere TFP → lagere output
+| Variabele | Waarde |
+|-----------|--------|
+| Y (output) | 1.94 |
+| K (kapitaal) | 2.61 |
+| R (rente) | 0.245 |
+| C (consumptie) | 1.48 |
+| CO2_a | 225 GtC |
+| T_a | 1.47 °C |
+| D (klimaatschade) | 10.1% van TFP |
+| pp (pensioen) | 0.053 per gepensioneerde |
 
-Daarnaast loopt een vierde kanaal via **land**:
-
-4. **Land → Ecologie → Welvaart**: energy-land (`h_e`) veroorzaakt LUC en vermindert vegetatie; vegetatie verhoogt het huishoudelijk nut (`nu_veg*ln(C_v)`) en neemt CO₂ op. De regrowth-politiek (`g_v`) bouwt vegetatie op als koolstofvastlegging en welvaartsinstrument.
-
-De koolstofbelasting (`tax`) beïnvloedt de economie via:
-
-- Direct: vermindert dirty energy share (`E_d` daalt)
-- Indirect: lagere emissies → lagere CO₂ → lagere temperatuur → lagere damage → hogere TFP
+**Let op:** de rente is hoog (R ≈ 0,24) en de kapitaalvoorraad laag. In een OLG-model wordt de steady-state rente bepaald door de levenscyclusbesparingen (PAYG-pensioenen, depreciatie, voorkeuren) in plaats van door β alleen. Herkalibratie van `beta`, `delta_k`, `rho_a`, `chi` en `theta` is nodig voor realistischere waarden.
 
 ## Beleidsscenario's (par. 6 dissertatie)
 
 | Scenario | Instrumente | Effect in het model |
 |----------|-------------|---------------------|
 | **Growth** (basis) | Puur fiscale instrumenten | Lage koolstofbelasting, basis investments |
-| **Degrowth** | Legislatieve CO₂-reductie | Hoge koolstofbelasting (`tax`) verlaagt de uitstoot via het dirty energy-aandeel |
+| **Degrowth** | CO₂-reductie | Hoge koolstofbelasting (`tax`) verlaagt de uitstoot via het dirty energy-aandeel |
 | **Regrowth** | Investering in vegetatie | Hogere `g_v` bouwt `C_v` op: koolstofvastlegging + nut |
 
-De webapp implementeert deze scenario's als preset-knoppen.
+De webapp implementeert deze scenario's als preset-knoppen en toont ook de consumptie van generatie 1 en 12 (levensloop) en het pensioen.
 
-## Kalibratie
+## Beperkingen (v3)
 
-De parameters zijn gekalibreerd op:
+1. **Vereenvoudigd PAYG-pensioen**: wage-geindexeerd i.p.v. de volledige lag-gebaseerde formule (eq. 16).
+2. **Reduce-vorm energiesector**: clean/dirty split is exogeen via de elasticiteit; de vier bronnen (clean, oil, gas, coal, eq. 6) en eindige reserves met extractiekosten (eq. 10) ontbreken. Eindige reserves vereisen overgangsdynamiek i.p.v. steady-state analyse.
+3. **Exogeen landaandeel**: endogene landallocatie (par. 3.3.2.4) ontbreekt.
+4. **Eén regio**: geen 18-regio/biomen structuur.
+5. **Geen directe Hector-koppeling**: de klimaatmodule is Hector-geïnspireerd maar niet gekoppeld aan de Hector C++ code (bijlage A).
+6. **Kalibratie**: de steady-state rente is hoog; herkalibratie is toekomstig werk.
 
-- **Macro-data** (World Bank Development Indicators, basisjaar 2017) voor de economische parameters
-- **IEA/EIA energiedata** voor de emissiecoëfficient: `kappa = 150` levert ~10 GtC/jaar steady-state emissies op
-- **Hector (Hartin et al. 2015)** voor de koolstofcyclus structuur en landpools
-- **Krusell & Smith (2022)** voor de damage functie
+## Toekomstige verbeteringen (v4)
 
-De kalibratie levert een realistische steady state op bij `tax = 0`:
-
-| Variabele | Steady state |
-|-----------|--------------|
-| Y (output) | 1.435 |
-| CO2_a (atmosferisch CO₂, GtC anomaly) | 152.4 |
-| T_a (temperatuuranomalie) | 1.04 °C |
-| D (klimaatschade) | 5.2% van TFP |
-| C_v (vegetatie-koolstof) | 115.5 GtC |
-
-Zie `data/belgium_calibration.csv` voor de volledige parameterlijst (42 parameters) met bronnen.
-
-## Gebruik
-
-### Dynare simulatie
-
-```bash
-cd model
-octave --no-gui --eval "dynare('hecdynmas.mod')"
-```
-
-De steady state wordt stap voor stap berekend door `hecdynmas_steadystate.m`. Het script lost eerst de economische vergelijkingen analytisch op bij een gegeven TFP, daarna het lineaire koolstof- en temperatuur systeem (6×6 respectievelijk 2×2 matrix), en itereert tot TFP en alle variabelen consistent zijn.
-
-### Perfect foresight simulatie
-
-Het model berekent een initiële steady state bij `tax=0` en een terminale steady state bij `tax=0.05`. Daarna wordt een perfect foresight simulatie over 200 perioden uitgevoerd met `perfect_foresight_setup` en `perfect_foresight_solver`. De koolstofbelasting is permanent 0.05 vanaf periode 1.
-
-### Webapp
-
-```bash
-python web/server.py
-```
-
-De webapp rendert het model met aangepaste parameters, draait Dynare via Octave en toont de transitiepaden van Y, C, E_d, CO2_a, T_a, D, C_v en U. Scenario-knoppen zetten combinaties van koolstofbelasting en vegetatie-investering.
-
-## Beperkingen (v2)
-
-1. **Representatieve agent**: geen OLG-structuur. De dissertatie gebruikt 12 levensperioden met pensionering na periode 9 en PAYG-pensioenen (eq. 15–18).
-2. **Vereenvoudigde energy sector**: clean/dirty split is reduce-vorm; de vier bronnen (clean, oil, gas, coal, eq. 6) en eindige reserves met extractiekosten (eq. 10) ontbreken. Eindige reserves hebben alleen een steady state met nul extractie en vereisen daarom overgangsdynamiek.
-3. **Exogeen landaandeel**: de endogene landallocatie (par. 3.3.2.4) is in de dissertatie nog niet uitgewerkt.
-4. **Symmetrische damage functie**: `nu+` en `nu-` (eq. 11) zijn nog niet apart geimplementeerd.
-5. **Geen Hector-koppeling**: de klimaatmodule is Hector-geïnspireerd maar niet direct gekoppeld aan de Hector C++ code (in de dissertatie via R-wrapper, bijlage A).
-6. **Eén regio**: geen 18-regio/biomen structuur zoals Kotlikoff et al. (2021).
-
-## Toekomstige verbeteringen (v3)
-
-- [ ] Volledige OLG-structuur met 12 generaties, pensionering en PAYG-pensioenen
+- [ ] Volledige lag-gebaseerde PAYG-pensioenen (eq. 16)
 - [ ] Vier energy bronnen met eindige reserves en extractiekosten (overgangsdynamiek)
 - [ ] Endogene landallocatie tussen energy en ecologie
-- [ ] Asymmetrische damage functie (nu+, nu-)
 - [ ] 18 regio's/biomen zoals Kotlikoff et al. (2021)
-- [ ] Directe Hector-koppeling via Python/R interface
-- [ ] Kalibratie op Belgische macro-data (World Bank WDI 2017)
+- [ ] Directe Hector-koppeling via Python/R interface (bijlage A)
 - [ ] Welfare analyse per generatie (zoals Kotlikoff et al.)
+- [ ] Herkalibratie voor een realistische steady-state rente
