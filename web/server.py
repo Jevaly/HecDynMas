@@ -6,6 +6,9 @@ import math
 import re
 import subprocess
 import tempfile
+import threading
+from collections import OrderedDict
+from concurrent.futures import Future
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -34,6 +37,11 @@ PARAMETER_RANGES = {
     "elasticity_e": (0.5, 5.0),
     "tax_shock": (0.0, 0.20),
 }
+
+SIMULATION_CACHE_SIZE = 20
+_simulation_cache = OrderedDict()
+_simulation_cache_lock = threading.Lock()
+_simulation_inflight = {}
 
 OCTAVE_SCRIPT = """dynare('hecdynmas.mod','noclearall');
 csvwrite('simulation.csv',oo_.endo_simul);
@@ -99,6 +107,41 @@ def run_simulation(overrides: dict | None = None) -> dict:
         return {"variables": variables, "data": data, "exo": exo}
 
 
+def get_simulation(overrides: dict | None = None) -> tuple[dict, bool]:
+    values = DEFAULT_PARAMETERS | (overrides or {})
+    render_mod(overrides)
+    key = tuple(sorted(values.items()))
+    with _simulation_cache_lock:
+        cached = _simulation_cache.get(key)
+        if cached is not None:
+            _simulation_cache.move_to_end(key)
+            return cached, True
+        future = _simulation_inflight.get(key)
+        if future is None:
+            future = Future()
+            _simulation_inflight[key] = future
+            owner = True
+        else:
+            owner = False
+    if not owner:
+        return future.result(), True
+    try:
+        result = run_simulation(values)
+    except Exception as error:
+        with _simulation_cache_lock:
+            _simulation_inflight.pop(key, None)
+        future.set_exception(error)
+        raise
+    with _simulation_cache_lock:
+        _simulation_cache[key] = result
+        _simulation_cache.move_to_end(key)
+        while len(_simulation_cache) > SIMULATION_CACHE_SIZE:
+            _simulation_cache.popitem(last=False)
+        _simulation_inflight.pop(key, None)
+    future.set_result(result)
+    return result, False
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(WEB_DIR), **kwargs)
@@ -118,15 +161,19 @@ class Handler(SimpleHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(payload, dict):
                 raise ValueError("Expected a JSON object")
-            self.send_json(run_simulation(payload))
+            result, cached = get_simulation(payload)
+            cache_status = "HIT" if cached else "MISS"
+            self.send_json(result, headers={"X-Simulation-Cache": cache_status})
         except Exception as error:
             self.send_json({"error": str(error)}, status=500)
 
-    def send_json(self, payload: dict, status: int = 200):
+    def send_json(self, payload: dict, status: int = 200, headers: dict | None = None):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
