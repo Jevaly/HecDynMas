@@ -42,3 +42,4 @@ g_y,0.02,Productive investment in clean technology (share of Y) (eq. 19-20),"Van
 g_v,0.01,Productive investment in vegetation / regrowth (share of Y) (eq. 19-20),"Van Lysebettens (2023), par. 6.3"
 g_c,0.10,Government consumption (share of Y) (eq. 19),"Van Lysebettens (2023), eq. 19"
 rho_a,0.5,PAYG pension net replacement rate (wage-indexed simplification of eq. 16),"Van Lysebettens (2023), eq. 16"
+nu_b,3.70,Bequest motive weight (b = nu_b*(1+tau_c)*c_12),"Calibrated to net MPK = 5% (R - delta_k = 0.05); nu_b=0 reproduces no-bequest baseline"

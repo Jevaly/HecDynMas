@@ -130,6 +130,16 @@ const parameterDefinitions = [
     description: 'Netto pensioenvervangingspercentage van het PAYG-systeem. Het pensioen van gepensioneerden (j=10..12) is rho_a keer het gemiddelde netto arbeidsinkomen van werkenden.'
   },
   {
+    key: 'nu_b',
+    label: 'Erfenisgewicht',
+    symbol: 'ν_b',
+    min: 0.0,
+    max: 10.0,
+    step: 0.1,
+    value: 3.70,
+    description: 'Sterkte van het erfenismotief: huishoudens laten een erfenis b na (b = ν_b·(1+τ_c)·c₁₂) die de volgende generatie erft. Hogere waarden leiden tot meer kapitaalaccumulatie en een lagere rente. ν_b = 3.70 is gekalibreerd op een netto MPK van 5%; ν_b = 0 reproduceert het basismodel zonder erfenismotief.'
+  },
+  {
     key: 'tax_shock',
     label: 'Koolstofbelasting',
     symbol: 'tax',
@@ -158,7 +168,7 @@ const variableDefinitions = {
   },
   K: {
     label: 'Kapitaalvoorraad',
-    description: 'Aggregaat kapitaal, gelijk aan het totale vermogen (sparen) van alle leefende generaties: K = som van om1..om11.'
+    description: 'Aggregaat kapitaal, gelijk aan het totale vermogen (sparen) van alle leefende generaties inclusief de geërfde erfenis: K = som van om1..om11 + b.'
   },
   c1: {
     label: 'Consumptie generatie 1 (jong)',
@@ -191,10 +201,18 @@ const variableDefinitions = {
   pp: {
     label: 'PAYG-pensioen',
     description: 'Pensioen per gepensioneerde generatie (j=10..12), gefinancierd door de werkende generaties (PAYG).'
+  },
+  b: {
+    label: 'Erfenis',
+    description: 'Erfenis die elk huishouden nalaat aan de volgende generatie (b = ν_b·(1+τ_c)·c₁₂). De volgende generatie erft dit als startvermogen.'
+  },
+  R: {
+    label: 'Rentevoet',
+    description: 'Bruto marginale product van kapitaal (R = α·Y/K). Netto MPK = R − δₖ. Bij ν_b = 3.70 is de netto MPK gekalibreerd op 5%.'
   }
 };
 
-const chartVariables = ['Y', 'C', 'K', 'E_d', 'CO2_a', 'T_a', 'D', 'C_v', 'c1', 'c12', 'pp'];
+const chartVariables = ['Y', 'C', 'K', 'E_d', 'CO2_a', 'T_a', 'D', 'C_v', 'c1', 'c12', 'pp', 'b', 'R'];
 const controlsElement = document.getElementById('controls');
 const statusElement = document.getElementById('status');
 const chartsElement = document.getElementById('charts');

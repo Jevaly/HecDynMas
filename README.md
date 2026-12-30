@@ -1,12 +1,12 @@
 # HecDynMas — Geïntegreerd Macro-Ecologisch Model (OLG)
 
-HecDynMas combineert een **Dynare** dynamisch stochastisch algemeen equilibrium (DSGE) model met een **Hector**-geïnspireerde klimaatmodule tot één volledig geïntegreerd macro-economisch/ecologisch model. Versie **v3** implementeert de **overlapping-generations (OLG)**-structuur van de masterdissertatie van **Jeroen Van Lysebettens (UGent, 2022–2023)**: *"Macroeconomic and welfare effects of alternative policies to reduce CO2 emissions in a quantitative macro model"*.
+HecDynMas combineert een **Dynare** dynamisch stochastisch algemeen equilibrium (DSGE) model met een **Hector**-geïnspireerde klimaatmodule tot één volledig geïntegreerd macro-economisch/ecologisch model. Versie **v3** implementeert de **overlapping-generations (OLG)**-structuur van de masterdissertatie van **Jeroen Van Lysebettens (UGent, 2022–2023)**: *"Macroeconomic and welfare effects of alternative policies to reduce CO2 emissions in a quantitative macro model"*, uitgebreid met een **erfenismotief (bequest motive)** dat de kapitaalaccumulatie herstelt en de steady-state rente naar een neoklassiek niveau brengt (netto MPK = 5%).
 
 ## Projectbeschrijving
 
 Dit model bouwt voort op vier bronnen:
 
-1. **Van Lysebettens (2023)** — Master thesis (Universiteit Gent). De directe basis: OLG-huishoudens (12 lewensperioden, pensionering na periode 9), PAYG-pensioenen, belastingen op arbeid/kapitaal/consumptie/CO₂, productieve overheidsinvesteringen, terrestrische koolstofcyclus en Krusell-Smith damage functie. Beleidsscenario's: **growth**, **degrowth** en **regrowth**.
+1. **Van Lysebettens (2023)** — Master thesis (Universiteit Gent). De directe basis: OLG-huishoudens (12 lewensperioden, pensionering na periode 9), PAYG-pensioenen, belastingen op arbeid/kapitaal/consumptie/CO₂, productieve overheidsinvesteringen, terrestrische koolstofcyclus en Krusell-Smith damage functie. Beleidsscenario's: **growth**, **degrowth** en **regrowth**. Het **erfenismotief** is een uitbreiding om de steady-state rente te kalibreren.
 
 2. **Kotlikoff et al. (2019, 2021)** — "Making Carbon Taxation a Generational Win-Win" en "Can Today's and Tomorrow's World Uniformly Gain from Carbon Taxation?". Inspireren de OLG-koppeling economie-klimaat en de clean/dirty energiestructuur.
 
@@ -14,17 +14,18 @@ Dit model bouwt voort op vier bronnen:
 
 4. **Hector / Hartin et al. (2015)** en **Krusell & Smith (2022)** — Open-source vereenvoudigd klimaatmodel van JGCRI (https://jgcri.github.io/hector/) voor de koolstofcyclus, en de damage functie van de regionale temperatuur.
 
-## Modelarchitectuur (v3, OLG)
+## Modelarchitectuur (v3, OLG met erfenismotief)
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                  HecDynMas Model (v3, OLG)                  │
+│           HecDynMas Model (v3, OLG + erfenismotief)         │
 ├─────────────────────────────────────────────────────────────┤
 │  HUISHOUDENS (12 generaties, OLG)                           │
 │  ├── j=1..9 werken, j=10..12 gepensioneerd (leeftijd 65+)   │
 │  ├── Nut: log-consumptie + CRRA-vrije tijd + vegetatie      │
-│  ├── Begroting per generatie, geen erfenissen               │
-│  │   (omega_0 = omega_12 = 0)                               │
+│  ├── Erfenismotief: huishoudens laten erfenis b na          │
+│  │   (b = nu_b·(1+τ_c)·c_12); de volgende generatie        │
+│  │   erft dit als startvermogen (omega_0 = b(-1))          │
 │  └── PAYG-pensioen: pp = rho_a·(1-τ_w)·W·L/9                │
 ├─────────────────────────────────────────────────────────────┤
 │  PRODUKTIE                                                  │
@@ -46,7 +47,7 @@ Dit model bouwt voort op vier bronnen:
 └─────────────────────────────────────────────────────────────┘
 ```
 
-Het model telt **57 vergelijkingen** en **57 variabelen** (12 consumpties, 11 vermogens, 9 arbeidsaanbod, aggregaten, productie, overheid en klimaat).
+Het model telt **58 vergelijkingen** en **58 variabelen** (12 consumpties, 11 vermogens, 9 arbeidsaanbod, erfenis `b`, aggregaten, productie, overheid en klimaat).
 
 ## Installatie
 
@@ -73,7 +74,7 @@ Het model telt **57 vergelijkingen** en **57 variabelen** (12 consumpties, 11 ve
  octave --no-gui --eval "dynare('hecdynmas.mod')"
 ```
 
-Het model berekent de steady state numeriek met `fsolve` (in `hecdynmas_steadystate.m`, 57 vergelijkingen) en simuleert daarna de overgang naar een permanente koolstofbelasting van `tax = 0.05` over 200 perioden.
+Het model berekent de steady state numeriek met `fsolve` (in `hecdynmas_steadystate.m`, 58 vergelijkingen) en simuleert daarna de overgang naar een permanente koolstofbelasting van `tax = 0.05` over 200 perioden.
 
 ### Projectstructuur
 
@@ -81,7 +82,7 @@ Het model berekent de steady state numeriek met `fsolve` (in `hecdynmas_steadyst
 HecDynMas/
 ├── README.md
 ├── model/
-│   ├── hecdynmas.mod           # Hoofd Dynare modelbestand (v3, OLG)
+│   ├── hecdynmas.mod           # Hoofd Dynare modelbestand (v3, OLG + erfenismotief)
 │   └── hecdynmas_steadystate.m # Numerieke steady-state solver (fsolve)
 ├── climate/
 │   ├── hector_interface.py     # Python coupling met Hector (stub)
@@ -109,7 +110,15 @@ De parameters zijn gekalibreerd op:
 
 Zie `data/belgium_calibration.csv` voor de volledige parameterlijst met bronnen.
 
-**Let op bij de kalibratie:** de OLG-steady state heeft een hoge rente (R ≈ 0,24) en een lage kapitaalvoorraad, doordat de steady-state rente in een OLG-model wordt bepaald door de levenscyclusbesparingen (PAYG-pensioenen, depreciatie en voorkeuren) in plaats van door β alleen. Voor realistischere waarden kunnen `beta`, `delta_k`, `rho_a`, `chi` en `theta` worden geherkalibreerd.
+**Kalibratie van het erfenismotief:** de parameter `nu_b = 3.70` is gekalibreerd op een neoklassieke **netto marginale product van kapitaal van 5%** (`R − δ_k = 0.05`, dus `R = 0.13` en `K/Y ≈ 2.54`). Zonder erfenismotief (`nu_b = 0`) heeft het OLG-model een structureel hoge rente (`R ≈ 0,245`, `K/Y ≈ 1,35`) doordat de steady-state rente wordt bepaald door levenscyclusbesparingen en PAYG-pensioenen in plaats van door `β` alleen. Het erfenismotief lost dit op: hogere `nu_b` → meer kapitaalaccumulatie → lagere rente.
+
+| nu_b | R (bruto) | Netto MPK | K/Y |
+|------|-----------|-----------|-----|
+| 0 | 0,245 | 0,165 | 1,35 |
+| 2 | 0,160 | 0,080 | 2,06 |
+| **3,70** | **0,130** | **0,050** | **2,54** |
+| 5 | 0,115 | 0,035 | 2,87 |
+| 10 | 0,084 | 0,004 | 3,95 |
 
 ## Interactieve webvisualisatie
 
@@ -129,20 +138,22 @@ Beschikbare scenario's:
 | Degrowth | 0.15 | 0.01 | CO2-reductie via hoge koolstofbelasting |
 | Regrowth | 0.05 | 0.05 | Investering in vegetatie (koolstofvastlegging + welvaart) |
 
-Grafieken: BBP (Y), aggregate consumptie (C), kapitaal (K), dirty energy (E_d), CO₂ in de atmosfeer (CO2_a), temperatuuranomalie (T_a), klimaatschade (D), vegetatie-koolstof (C_v), Consumptie van generatie 1 (c1) en 12 (c12) om de OLG-levensloop te tonen, en het PAYG-pensioen (pp).
+Grafieken: BBP (Y), aggregate consumptie (C), kapitaal (K), dirty energy (E_d), CO₂ in de atmosfeer (CO2_a), temperatuuranomalie (T_a), klimaatschade (D), vegetatie-koolstof (C_v), Consumptie van generatie 1 (c1) en 12 (c12) om de OLG-levensloop te tonen, het PAYG-pensioen (pp), de erfenis (b) en de rentevoet (R).
 
 ## Status
 
-**v3 (huidige versie): OLG-model**
+**v3 (huidige versie): OLG-model met erfenismotief**
 
 - Volledige OLG-structuur: 12 lewensperioden, werk in j=1..9, pensionering in j=10..12
-- Begrotingsvergelijkingen per generatie, Euler-vergelijkingen over de levensloop
+- **Erfenismotief**: huishoudens laten een erfenis `b` na (`b = nu_b·(1+τ_c)·c_12`); de volgende generatie erft dit als startvermogen
+- **Gekalibreerd op netto MPK = 5%**: `nu_b = 3.70` geeft `R = 0.13`, `K/Y = 2.54`
+- Begrotingsvergelijkingen per generatie, Euler-vergelijkingen over de levensloop (incl. aangepaste Euler j=11 voor het erfenismotief)
 - CRRA-vrije tijd en vegetatie-welzijn in het nut (eq. 13)
 - PAYG-pensioen (wage-geindexeerde vereenvoudiging van eq. 16)
 - Vier belastingen (arbeid, kapitaal, consumptie, CO₂) en gebalanceerde begroting
 - Productieve investeringen in clean tech en vegetatie (regrowth)
 - Terrestrische koolstofcyclus (vegetatie, detritus, bodem) en Krusell-Smith damage
-- Numerieke steady-state solver (fsolve, 57 vergelijkingen)
+- Numerieke steady-state solver (fsolve, 58 vergelijkingen)
 
 **v4 (gepland / volgende stappen):**
 
@@ -152,7 +163,6 @@ Grafieken: BBP (Y), aggregate consumptie (C), kapitaal (K), dirty energy (E_d), 
 - 18 regio's/biomen zoals Kotlikoff et al. (2021)
 - Directe Hector-koppeling (C++ via R-wrapper, zoals bijlage A van de dissertatie)
 - Welfare analyse per generatie (zoals Kotlikoff et al.)
-- Herkalibratie voor een realistische steady-state rente
 
 ## Licentie
 

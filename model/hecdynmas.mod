@@ -1,11 +1,13 @@
 /*
  * ============================================================================
- * HecDynMas — Geintegreerd Macro-Ecologisch Model (v3, OLG)
+ * HecDynMas — Geintegreerd Macro-Ecologisch Model (v3, OLG met erfenismotief)
  * ============================================================================
  *
  * Combineert een Dynare DSGE-kern met een Hector-geinspireerde klimaatmodule.
- * v3 implementeert de overlapping-generations (OLG) structuur van de
- * masterdissertatie van J. Van Lysebettens (UGent, 2022-2023).
+ * De OLG-structuur volgt de masterdissertatie van J. Van Lysebettens (UGent,
+ * 2022-2023), uitgebreid met een erfenismotief (bequest motive) om de
+ * kapitaalaccumulatie te herstellen en de steady-state rente naar een
+ * neoklassiek niveau (netto MPK = 5%) te brengen.
  *
  * Bronnen:
  *   - Van Lysebettens (2023), UGent: OLG-huishoudens, PAYG-pensioenen,
@@ -16,26 +18,24 @@
  *   - Krusell & Smith (2022): damage functie
  *
  * Modeloverzicht:
- *   1. Huishoudens: 12 lewensperioden (j=1..12), werk in j=1..9,
- *      pensioen in j=10..12 (leeftijd 65+), geen erfenissen
- *      (omega_0 = omega_12 = 0). Nut: log-consumptie + CRRA-vrije tijd
- *      + vegetatie-welzijn (eq. 13 dissertatie).
- *   2. PAYG-pensioen: pp = rho_a * (1-tau_w) * W * L / 9 (wage-geindexeerd,
- *      eq. 16 dissertatie, vereenvoudigd).
- *   3. Belastingen: arbeid (tau_w), kapitaal (tau_k), consumptie (tau_c),
+ *   1. Huishoudens: 12 lewensperioden (j=1..12), werk j=1..9, pensioen j=10..12
+ *   2. Erfenismotief: huishoudens giáán een erfenis b na (omega_12 = b) en de
+ *      volgende generatie erft dit als startvermogen (omega_0 = b(-1)).
+ *      Erfenis-FOC: b = nu_b*(1+tau_c)*c_12. Parameter nu_b = 3.70 is
+ *      gekalibreerd op een neoklassieke netto MPK van 5% (R - delta_k = 5%).
+ *   3. PAYG-pensioen: pp = rho_a*(1-tau_w)*W*L/9 (wage-geindexeerd).
+ *   4. Belastingen: arbeid (tau_w), kapitaal (tau_k), consumptie (tau_c),
  *      CO2/emissies (exo tax). Lump-sum transfer z sluit de begroting.
- *   4. Finale sector: Cobb-Douglas in K, L, Energy (eq. 2).
- *   5. Energy sector (reduce-vorm): clean/dirty split via koolstofbelasting;
- *      energiesectorwinst pi_E = eta_e*Y - tax*E_d gaat naar de huishoudens
- *      (houdt de goederenmarkt sluitend (Walras)).
- *   6. Overheid: G_y (clean tech), G_v (vegetatie/regrowth), G_c (consumptie),
- *      pensioenen (3 cohorten) en lump-sum transfers.
- *   7. Klimaatmodule: atmosferische/oceanische/terrestriële koolstofcyclus
+ *   5. Finale sector: Cobb-Douglas in K, L, Energy (eq. 2).
+ *   6. Energy sector (reduce-vorm): clean/dirty split via CO2-belasting;
+ *      energiesectorwinst pi_E = eta_e*Y - tax*E_d gaat naar huishoudens
+ *      (houdt de goederenmarkt sluitend, Walras).
+ *   7. Overheid: G_y (clean tech), G_v (vegetatie/regrowth), G_c (consumptie).
+ *   8. Klimaatmodule: atmosferische/oceanische/terrestriële koolstofcyclus
  *      (vegetatie C_v, detritus C_d, bodem C_s), tweeboks-temperatuur,
  *      Krusell-Smith damage functie -> TFP.
  *
- * Alle variabelen in levels. Non-lineair model. 57 vergelijkingen.
- * Draai met: dynare hecdynmas.mod
+ * 58 vergelijkingen, 58 variabelen. Draai met: dynare hecdynmas.mod
  *
  * ============================================================================
  */
@@ -43,7 +43,7 @@
 // =============================================================================
 // PARAMETERS
 // =============================================================================
-parameters beta, capital_share, eta_e, delta_k, chi, theta, nu_veg,
+parameters beta, capital_share, eta_e, delta_k, chi, theta, nu_veg, nu_b,
     B_e, energy_capital_share, s_e, elasticity_e, phi_0,
     land_elast, h_e, H_bar,
     kappa, delta_a, delta_u, delta_l, phi_au, phi_ul,
@@ -59,6 +59,7 @@ delta_k = 0.08; // Depreciatie rate kapitaal
 chi = 2.0; // Relatieve preference voor vrije tijd (gamma_j)
 theta = 2.0; // Keer van de IES in vrije tijd
 nu_veg = 0.1; // Relatieve preference voor vegetatie (eq. 13)
+nu_b = 3.70; // Erfenisgewicht (bequest motive); gekalibreerd op netto MPK = 5%
 
 B_e = 1.0; // Energy technologie parameter
 energy_capital_share = 0.33; // Kapitaalaandeel in energy productie
@@ -101,7 +102,7 @@ var c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12,
     om1 om2 om3 om4 om5 om6 om7 om8 om9 om10 om11,
     n1 n2 n3 n4 n5 n6 n7 n8 n9,
     L C K W R Y A E E_c E_d pi_E I G G_v z pp,
-    CO2_a CO2_u CO2_l C_v C_d C_s T_a T_d D;
+    CO2_a CO2_u CO2_l C_v C_d C_s T_a T_d D, b;
 varexo tax;
 
 // =============================================================================
@@ -110,7 +111,7 @@ varexo tax;
 model;
 
     // -----------------------------------------------------------------------
-    // HUISHOUDENS — Euler vergelijkingen (consumptiesmoothing over levensloop)
+    // HUISHOUDENS — Euler vergelijkingen j=1..10
     // -----------------------------------------------------------------------
     1/c1  = beta*((1-delta_k)+R(+1)*(1-tau_k))/c2(+1);
     1/c2  = beta*((1-delta_k)+R(+1)*(1-tau_k))/c3(+1);
@@ -122,14 +123,19 @@ model;
     1/c8  = beta*((1-delta_k)+R(+1)*(1-tau_k))/c9(+1);
     1/c9  = beta*((1-delta_k)+R(+1)*(1-tau_k))/c10(+1);
     1/c10 = beta*((1-delta_k)+R(+1)*(1-tau_k))/c11(+1);
-    1/c11 = beta*((1-delta_k)+R(+1)*(1-tau_k))/c12(+1);
 
     // -----------------------------------------------------------------------
-    // HUISHOUDENS — Begrotingsvergelijkingen per generatie (eq. 14)
-    // omega_0 = 0 (instap zonder vermogen), omega_12 = 0 (geen erfenis)
-    // pi_E/12 = gelijk deel van de energiesectorwinst per cohort
+    // Euler j=11 — aangepast voor het erfenismotief.
+    // De marginale waarde van vermogen in periode 12 is (1+nu_b)/W12,
+    // waar W12 het vermogen in periode 12 is (voor de splitsing c_12 / b).
     // -----------------------------------------------------------------------
-    (1+tau_c)*c1 + om1 = (1-tau_w)*W*n1 + z + pi_E/12;
+    1/c11 = beta*((1-delta_k)+R(+1)*(1-tau_k))*(1+tau_c)*(1+nu_b)/(((1-delta_k)+R(+1)*(1-tau_k))*om11 + pp(+1) + z(+1) + pi_E(+1)/12);
+
+    // -----------------------------------------------------------------------
+    // Begrotingsvergelijkingen per generatie (eq. 14)
+    // j=1: startvermogen = erfenis b(-1) van de vorige generatie
+    // -----------------------------------------------------------------------
+    (1+tau_c)*c1 + om1 = (1-tau_w)*W*n1 + z + pi_E/12 + ((1-delta_k)+R*(1-tau_k))*b(-1);
     (1+tau_c)*c2 + om2 = (1-tau_w)*W*n2 + z + pi_E/12 + ((1-delta_k)+R*(1-tau_k))*om1(-1);
     (1+tau_c)*c3 + om3 = (1-tau_w)*W*n3 + z + pi_E/12 + ((1-delta_k)+R*(1-tau_k))*om2(-1);
     (1+tau_c)*c4 + om4 = (1-tau_w)*W*n4 + z + pi_E/12 + ((1-delta_k)+R*(1-tau_k))*om3(-1);
@@ -140,7 +146,16 @@ model;
     (1+tau_c)*c9 + om9 = (1-tau_w)*W*n9 + z + pi_E/12 + ((1-delta_k)+R*(1-tau_k))*om8(-1);
     (1+tau_c)*c10 + om10 = pp + z + pi_E/12 + ((1-delta_k)+R*(1-tau_k))*om9(-1);
     (1+tau_c)*c11 + om11 = pp + z + pi_E/12 + ((1-delta_k)+R*(1-tau_k))*om10(-1);
-    (1+tau_c)*c12 = pp + z + pi_E/12 + ((1-delta_k)+R*(1-tau_k))*om11(-1);
+
+    // -----------------------------------------------------------------------
+    // Begroting j=12 — overlijden MET erfenis b
+    // -----------------------------------------------------------------------
+    (1+tau_c)*c12 + b = pp + z + pi_E/12 + ((1-delta_k)+R*(1-tau_k))*om11(-1);
+
+    // -----------------------------------------------------------------------
+    // Erfenis-FOC (Cobb-Douglas splitsing c_12 / b bij erfenismotief nu_b)
+    // -----------------------------------------------------------------------
+    b = nu_b*(1+tau_c)*c12;
 
     // -----------------------------------------------------------------------
     // HUISHOUDENS — Arbeidsofferte werkenden (j=1..9), CRRA vrije tijd
@@ -156,11 +171,11 @@ model;
     chi*c9*(1+tau_c)*(1-n9)^(-theta) = W*(1-tau_w);
 
     // -----------------------------------------------------------------------
-    // AGGREGATIE
+    // AGGREGATIE (K inclusief de erfenis b(-1))
     // -----------------------------------------------------------------------
     L = n1+n2+n3+n4+n5+n6+n7+n8+n9;
     C = c1+c2+c3+c4+c5+c6+c7+c8+c9+c10+c11+c12;
-    K = om1(-1)+om2(-1)+om3(-1)+om4(-1)+om5(-1)+om6(-1)+om7(-1)+om8(-1)+om9(-1)+om10(-1)+om11(-1);
+    K = om1(-1)+om2(-1)+om3(-1)+om4(-1)+om5(-1)+om6(-1)+om7(-1)+om8(-1)+om9(-1)+om10(-1)+om11(-1)+b(-1);
 
     // -----------------------------------------------------------------------
     // FINALE SECTOR (eq. 2) EN ENERGY SECTOR
@@ -217,38 +232,39 @@ model;
 end;
 
 // =============================================================================
-// INITIONELE WAARDEN (steady state bij tax = 0, computed with fsolve)
+// INITIONELE WAARDEN (steady state bij tax = 0, nu_b = 3.70, computed with fsolve)
+// Netto MPK = R - delta_k = 5.0%, K/Y = 2.54
 // =============================================================================
 initval;
-    c1  = 0.076363511027;  c2  = 0.082729079404;  c3  = 0.089625273732;
-    c4  = 0.097096326336;  c5  = 0.105190156698;  c6  = 0.113958678808;
-    c7  = 0.123458134137;  c8  = 0.133749452381;  c9  = 0.144898642254;
-    c10 = 0.156977214864;  c11 = 0.170062642396;  c12 = 0.184238854991;
-    om1 = 0.078048666518;  om2 = 0.149907540439;  om3 = 0.213723223709;
-    om4 = 0.267318244183;  om5 = 0.308140978408;  om6 = 0.333208192867;
-    om7 = 0.339039139436;  om8 = 0.321579989179;  om9 = 0.276117215454;
-    om10 = 0.208742933119; om11 = 0.118171108260;
-    n1 = 0.373931336379;  n2 = 0.348359424599;  n3 = 0.321743022500;
-    n4 = 0.294039467631;  n5 = 0.265204354947;  n6 = 0.235191465690;
-    n7 = 0.203952693512;  n8 = 0.171437967798;  n9 = 0.137595174141;
-    L = 2.351454907198;  C = 1.478347967027;  K = 2.613997231573;
-    W = 0.511412409821;  R = 0.244864058801;  Y = 1.939618098490;
-    A = 0.899386467124;  E = 0.207304748044;  E_c = 0.103652374022;
-    E_d = 0.103652374022; pi_E = 0.096980904924; I = 0.209119778526;
-    G = 0.252150352804;  G_v = 0.019396180985; z = -0.002837889651;
-    pp = 0.053447254272;
-    CO2_a = 225.382285529087; CO2_u = 184.883906098080; CO2_l = 176.079910569599;
-    C_v = 170.541726500236; C_d = 426.354316250576; C_s = 1705.417265002305;
-    T_a = 1.471924616278; T_d = 1.226603846899; D = 0.100613532876;
+    c1  = 0.146007399546;  c2  = 0.143841373433;  c3  = 0.141707480413;
+    c4  = 0.139605243787;  c5  = 0.137534193934;  c6  = 0.135493868195;
+    c7  = 0.133483810777;  c8  = 0.131503572648;  c9  = 0.129552711438;
+    c10 = 0.127630791338;  c11 = 0.125737383006;  c12 = 0.123872063470;
+    om1 = 0.473160166176;  om2 = 0.470030579846;  om3 = 0.471981642251;
+    om4 = 0.479146170754;  om5 = 0.491662556005;  om6 = 0.509674959707;
+    om7 = 0.533333519821;  om8 = 0.562794563474;  om9 = 0.598220827876;
+    om10 = 0.558706142393; om11 = 0.519716870184;
+    n1 = 0.233456655103;  n2 = 0.239163752353;  n3 = 0.244828358909;
+    n4 = 0.250450791124;  n5 = 0.256031362996;  n6 = 0.261570386185;
+    n7 = 0.267068170030;  n8 = 0.272525021570;  n9 = 0.277941245553;
+    L = 2.303035743822;  C = 1.615969891984;  K = 6.149670965067;
+    W = 0.652275008120;  R = 0.130017493074;  Y = 2.422923642747;
+    A = 0.846708477630;  E = 0.271122508709;  E_c = 0.135561254355;
+    E_d = 0.135561254355; pi_E = 0.121146182137; I = 0.491973677205;
+    G = 0.314980073557;  G_v = 0.024229236427; z = -0.004506465682;
+    pp = 0.066765007045;
+    CO2_a = 294.765128381346; CO2_u = 241.799519375323; CO2_l = 230.285256547926;
+    C_v = 222.831435176454; C_d = 557.078587941135; C_s = 2228.314351764540;
+    T_a = 1.844453548751; T_d = 1.537044623959; D = 0.153291522370;
+    b = 0.481242966580;
     tax = 0.0;
 end;
 
 // =============================================================================
 // STEADY STATE BEREKENING
 // =============================================================================
-% Let op: 'check' is weggelaten omdat de QZ-decompositie (stabiliteitsanalyse)
-% numeriek faalt op de near-unit-root klimaatvariabelen. De steady state wordt
-% geverifieerd door fsolve (residual ~1e-14) en 'steady'; controleert de resoluten.
+% 'check' is weggelaten (QZ-decompositie faalt op near-unit-root klimaat-
+% variabelen). De steady state wordt geverifieerd door fsolve en 'steady'.
 steady;
 
 // =============================================================================
@@ -263,25 +279,27 @@ perfect_foresight_solver;
 
 /*
  * ============================================================================
- * NOTITIES VOOR GEBRUIKERS (v3)
+ * NOTITIES VOOR GEBRUIKERS
  * ============================================================================
  *
- * 1. OLG-STRUCTUUR: 12 lewensperioden, werk in j=1..9, pensioen in j=10..12.
- *    Geen erfenissen: omega_0 = omega_12 = 0.
+ * 1. OLG-STRUCTUUR MET ERFENISMOTIEF: 12 lewensperioden, werk j=1..9,
+ *    pensioen j=10..12. Huishoudens laten een erfenis b na (omega_12 = b)
+ *    en de volgende generatie erft dit als startvermogen (omega_0 = b(-1)).
  *
- * 2. PAYG-PENSIOEN: pp = rho_a*(1-tau_w)*W*L/9 (wage-geindexeerd). Dit is een
- *    vereenvoudiging van eq. 16 (dissertatie), die past earnings met lags
- *    gebruikt. De volledige lag-gebaseerde pensioenformule is toekomstige versie.
+ * 2. KALIBRATIE nu_b: nu_b = 3.70 is gekalibreerd op een neoklassieke
+ *    netto marginale product van kapitaal van 5%:
+ *      R - delta_k = 5%  ->  R = 0.13, K/Y = 2.54
+ *    Higher nu_b -> hoger kapitaal en lagere rente:
+ *      nu_b=0:  R=0.245 (basis zonder erfenismotief)
+ *      nu_b=2:  R=0.160
+ *      nu_b=3.7: R=0.130 (netto MPK = 5%)
+ *      nu_b=10: R=0.084
  *
- * 3. ENERGIESECTORWINST: pi_E = eta_e*Y - tax*E_d gaat gelijkelijk (pi_E/12)
- *    naar alle cohorten. Dit is nodig om de goederenmarkt sluitend te houden
- *    (Walras) met de reduce-vorm energiesector.
+ * 3. PAYG-PENSIOEN: pp = rho_a*(1-tau_w)*W*L/9 (wage-geindexeerde
+ *    vereenvoudiging van eq. 16 dissertatie).
  *
- * 4. STEADY STATE: wordt numeriek berekend met fsolve in
- *    hecdynmas_steadystate.m (57 vergelijkingen). De initiële steady state
- *    (tax=0) heeft een hoge rente (R ~ 0.24) door de lage kapitaalvoorraad;
- *    kalibratie (beta, delta_k, rho_a, chi, theta) kan voor realistischere
- *    waarden worden aangepast.
+ * 4. ENERGIESECTORWINST: pi_E = eta_e*Y - tax*E_d gaat gelijkelijk
+ *    (pi_E/12) naar alle cohorten; dit sluit de goederenmarkt (Walras).
  *
  * 5. NOG TE DOEN (volgens dissertatie):
  *    - Volledige lag-gebaseerde PAYG-pensioenen (eq. 16)

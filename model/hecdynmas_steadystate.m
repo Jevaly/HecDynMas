@@ -23,15 +23,15 @@ P.Z_ref = 0.02+0.98*exp(-P.nu_d*P.T_star^2);
 
 % fsolve met restarts; Octave-options met fallback voor MATLAB
 x = ys;
-fval = ones(57,1)*Inf;
+fval = ones(58,1)*Inf;
 for restart=1:10
   try
     options.MaxIter = 3000;
     options.TolFun = 1e-12;
     options.TolX = 1e-12;
-    [x,fval] = fsolve(@(xx) steady_residual(xx,P,tax), x, options);
+    [x,fval] = fsolve(@(xx) bequest_residual(xx,P,tax), x, options);
   catch
-    [x,fval] = fsolve(@(xx) steady_residual(xx,P,tax), x);
+    [x,fval] = fsolve(@(xx) bequest_residual(xx,P,tax), x);
   end
   if norm(fval) < 1e-8
     break;
@@ -52,37 +52,41 @@ elseif nargout == 2
 end
 end
 
-function res = steady_residual(x,P,tax)
+function res = bequest_residual(x,P,tax)
 c=x(1:12); omega=x(13:23); n=x(24:32);
 L=x(33);C=x(34);K=x(35);W=x(36);R=x(37);Y=x(38);A=x(39);E=x(40);E_c=x(41);E_d=x(42);pi_E=x(43);I=x(44);G=x(45);G_v=x(46);z=x(47);pp=x(48);
-CO2_a=x(49);CO2_u=x(50);CO2_l=x(51);C_v=x(52);C_d=x(53);C_s=x(54);T_a=x(55);T_d=x(56);D=x(57);
-res = zeros(57,1); k=0;
+CO2_a=x(49);CO2_u=x(50);CO2_l=x(51);C_v=x(52);C_d=x(53);C_s=x(54);T_a=x(55);T_d=x(56);D=x(57);b=x(58);
+res = zeros(58,1); k=0;
 gross = (1-P.delta_k)+R*(1-P.tau_k);
-% Euler j=1..11
-for j=1:11
+W12 = pp + z + pi_E/12 + gross*omega(11);
+% Euler j=1..10
+for j=1:10
   k=k+1; res(k) = 1/c(j) - P.beta*gross/c(j+1);
 end
-% Begroting j=1..12 (incl. pi_E/12 per cohort)
-for j=1:12
-  k=k+1;
-  if j==1
-    res(k) = (1+P.tau_c)*c(1) + omega(1) - (1-P.tau_w)*W*n(1) - z - pi_E/12;
-  elseif j<=9
-    res(k) = (1+P.tau_c)*c(j) + omega(j) - (1-P.tau_w)*W*n(j) - z - pi_E/12 - gross*omega(j-1);
-  elseif j<=11
-    res(k) = (1+P.tau_c)*c(j) + omega(j) - pp - z - pi_E/12 - gross*omega(j-1);
-  else
-    res(k) = (1+P.tau_c)*c(12) - pp - z - pi_E/12 - gross*omega(11);
-  end
+% Euler j=11 (met erfenismotief)
+k=k+1; res(k) = 1/c(11) - P.beta*gross*(1+P.tau_c)*(1+P.nu_b)/W12;
+% Begroting j=1 (startvermogen = erfenis b)
+k=k+1; res(k) = (1+P.tau_c)*c(1) + omega(1) - (1-P.tau_w)*W*n(1) - z - pi_E/12 - gross*b;
+% Begroting j=2..9
+for j=2:9
+  k=k+1; res(k) = (1+P.tau_c)*c(j) + omega(j) - (1-P.tau_w)*W*n(j) - z - pi_E/12 - gross*omega(j-1);
 end
+% Begroting j=10,11
+for j=10:11
+  k=k+1; res(k) = (1+P.tau_c)*c(j) + omega(j) - pp - z - pi_E/12 - gross*omega(j-1);
+end
+% Begroting j=12 (overlijden met erfenis b)
+k=k+1; res(k) = (1+P.tau_c)*c(12) + b - pp - z - pi_E/12 - gross*omega(11);
+% Erfenis-FOC
+k=k+1; res(k) = b - P.nu_b*(1+P.tau_c)*c(12);
 % Arbeidsofferte j=1..9
 for j=1:9
   k=k+1; res(k) = P.chi*c(j)*(1+P.tau_c)*(1-n(j))^(-P.theta) - W*(1-P.tau_w);
 end
-% Aggregatie
+% Aggregatie (K inclusief erfenis b)
 k=k+1; res(k) = L - sum(n);
 k=k+1; res(k) = C - sum(c);
-k=k+1; res(k) = K - sum(omega);
+k=k+1; res(k) = K - (sum(omega) + b);
 % Finale sector en energy
 k=k+1; res(k) = Y - A*K^P.capital_share*L^(1-P.capital_share-P.eta_e)*E^P.eta_e;
 k=k+1; res(k) = R - P.capital_share*Y/K;

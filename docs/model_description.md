@@ -1,21 +1,25 @@
-# HecDynMas — Modeldocumentatie (v3, OLG)
+# HecDynMas — Modeldocumentatie (v3, OLG met erfenismotief)
 
 ## Overzicht
 
-HecDynMas is een geïntegreerd macro-economisch/ecologisch model dat een Dynare DSGE-kern combineert met een Hector-geïnspireerde klimaatmodule. Versie **v3** implementeert de **overlapping-generations (OLG)**-structuur van de masterdissertatie van **J. Van Lysebettens (UGent, 2022–2023)**, die bouwt op Kotlikoff et al. (2019, 2021), Jansen (2020), Hector (Hartin et al. 2015) en Krusell & Smith (2022).
+HecDynMas is een geïntegreerd macro-economisch/ecologisch model dat een Dynare DSGE-kern combineert met een Hector-geïnspireerde klimaatmodule. Versie **v3** implementeert de **overlapping-generations (OLG)**-structuur van de masterdissertatie van **J. Van Lysebettens (UGent, 2022–2023)**, die bouwt op Kotlikoff et al. (2019, 2021), Jansen (2020), Hector (Hartin et al. 2015) en Krusell & Smith (2022), uitgebreid met een **erfenismotief (bequest motive)**.
 
-Het model telt **57 vergelijkingen** en **57 variabelen**: 12 generatie-consumpties, 11 vermogens, 9 arbeidsaanbod-variabelen, aggregaten, productie, overheid en de klimaatmodule.
+Het model telt **58 vergelijkingen** en **58 variabelen**: 12 generatie-consumpties, 11 vermogens, 9 arbeidsaanbod-variabelen, de erfenis `b`, aggregaten, productie, overheid en de klimaatmodule.
 
 ## Demografie en huishoudens
 
-### 1. Levensloop
+### 1. Levensloop en erfenismotief
 
-Elk huishouden leeft **12 perioden** (j = 1..12), werkt in **j = 1..9** en is **gepensioneerd in j = 10..12** (pensionering na de 9e periode, leeftijd 65). Er zijn geen erfenissen:
+Elk huishouden leeft **12 perioden** (j = 1..12), werkt in **j = 1..9** en is **gepensioneerd in j = 10..12** (pensionering na de 9e periode, leeftijd 65).
+
+Met het **erfenismotief** laat elk huishouden een erfenis `b` na bij overlijden en erft de volgende generatie dit als startvermogen:
 
 ```
-omega_0 = 0   (instap zonder vermogen)
-omega_12 = 0  (overlijden zonder vermogen)
+omega_0 = b(-1)   (instap met geërfde erfenis)
+omega_12 = b      (overlijden met erfenis)
 ```
+
+De erfenis wordt optimaal gekozen via een Cobb-Douglas-splitsing tussen consumptie en erfenis in de laatste levensperiode (zie "Erfenis-FOC" hieronder).
 
 ### 2. Nut (eq. 13)
 
@@ -35,13 +39,36 @@ met vrije tijd `l = 1 - n` (tijdsbudget genormaliseerd op 1). De vegetatie-term 
 
 met `gross_t = (1-delta_k) + R_t*(1-tau_k)` de bruto terugverdient op vermogen. De energiesectorwinst `pi_E/12` wordt gelijkelijk aan alle 12 cohorten uitgekeerd (dit houdt de goederenmarkt sluitend, zie "Walras" below).
 
+Speciale gevallen met het erfenismotief:
+
+- **j = 1** (instap): `omega_0 = b(-1)`, dus het startvermogen is de geërfde erfenis.
+- **j = 12** (overlijden): `(1+tau_c)*c_12 + b = pp + z + pi_E/12 + gross*omega_11(-1)` — het huishouden choose tussen consumptie en erfenis `b`.
+
 ### 4. Euler-vergelijkingen (consumptiesmoothing)
 
-Voor j = 1..11:
+Voor j = 1..10:
 
 ```
 1/c_{j,t} = beta * gross_{t+1} * 1/c_{j+1,t+1}
 ```
+
+Voor **j = 11** is de Euler-vergelijking aangepast voor het erfenismotief. De marginale waarde van vermogen in periode 12 is `(1+nu_b)/W_12`, waar `W_12` het totale middelen in periode 12 is:
+
+```
+1/c_11,t = beta * gross_{t+1} * (1+tau_c)*(1+nu_b) / W_12,t+1
+```
+
+met `W_12 = pp + z + pi_E/12 + gross*omega_11`.
+
+### 4b. Erfenis-FOC
+
+De optimale erfenis volgt uit de Cobb-Douglas-splitsing tussen consumptie en erfenis in periode 12:
+
+```
+b = nu_b * (1+tau_c) * c_12
+```
+
+De parameter `nu_b` meet het relatief gewicht van erfenis ten opzichte van consumptie. `nu_b = 0` reproduceert het basismodel zonder erfenismotief.
 
 ### 5. Arbeidsofferte werkenden (j = 1..9)
 
@@ -90,7 +117,7 @@ De energiesectorwinst gaat naar de huishoudens (`pi_E/12` per cohort). Dit is no
 ```
 L_t = sum_{j=1}^{9} n_{j,t}          (aggregate arbeid)
 C_t = sum_{j=1}^{12} c_{j,t}         (aggregate consumptie)
-K_t = sum_{j=1}^{11} omega_{j,t-1}   (aggregate kapitaal = vorig periode vermogen)
+K_t = sum_{j=1}^{11} omega_{j,t-1} + b_{t-1}   (aggregate kapitaal = vorig periode vermogen + geërfde erfenis)
 I_t = K_{t+1} - (1-delta_k)*K_t      (investering)
 ```
 
@@ -140,26 +167,29 @@ A_t   = (1 - D_t) * Z
 
 ### Numerieke steady state
 
-De steady state wordt **numeriek** berekend met `fsolve` in `hecdynmas_steadystate.m` (57 vergelijkingen, 57 onbekenden). De initiële waarden in het `.mod`-bestand zijn de steady state bij `tax = 0`; `fsolve` convergeert vanuit daar naar de steady state bij elke parameterwaarde.
+De steady state wordt **numeriek** berekend met `fsolve` in `hecdynmas_steadystate.m` (58 vergelijkingen, 58 onbekenden). De initiële waarden in het `.mod`-bestand zijn de steady state bij `tax = 0` en `nu_b = 3.70`; `fsolve` convergeert vanuit daar naar de steady state bij elke parameterwaarde.
 
 ### Perfect foresight simulatie
 
 Het model berekent een initiële steady state bij `tax = 0` en een terminale steady state bij `tax = 0.05`, en simuleert daarna de overgang over 200 perioden.
 
-### Steady-state karakteristiek (tax = 0)
+### Steady-state karakteristiek (tax = 0, nu_b = 3.70)
 
 | Variabele | Waarde |
 |-----------|--------|
-| Y (output) | 1.94 |
-| K (kapitaal) | 2.61 |
-| R (rente) | 0.245 |
-| C (consumptie) | 1.48 |
-| CO2_a | 225 GtC |
-| T_a | 1.47 °C |
-| D (klimaatschade) | 10.1% van TFP |
-| pp (pensioen) | 0.053 per gepensioneerde |
+| Y (output) | 2.42 |
+| K (kapitaal) | 6.15 |
+| K/Y | 2.54 |
+| R (rente, bruto) | 0.130 |
+| Netto MPK (R − δ_k) | **0.050 (5%)** |
+| C (consumptie) | 1.62 |
+| b (erfenis) | 0.481 |
+| CO2_a | 294.8 GtC |
+| T_a | 1.84 °C |
+| D (klimaatschade) | 15.3% van TFP |
+| pp (pensioen) | 0.067 per gepensioneerde |
 
-**Let op:** de rente is hoog (R ≈ 0,24) en de kapitaalvoorraad laag. In een OLG-model wordt de steady-state rente bepaald door de levenscyclusbesparingen (PAYG-pensioenen, depreciatie, voorkeuren) in plaats van door β alleen. Herkalibratie van `beta`, `delta_k`, `rho_a`, `chi` en `theta` is nodig voor realistischere waarden.
+**Kalibratie van het erfenismotief:** zonder erfenismotief (`nu_b = 0`) heeft het OLG-model een structureel hoge rente (`R ≈ 0,245`, `K/Y ≈ 1,35`) doordat de steady-state rente wordt bepaald door levenscyclusbesparingen en PAYG-pensioenen in plaats van door β alleen. De parameter `nu_b = 3.70` is gekalibreerd op een neoklassieke **netto MPK van 5%** (`R − δ_k = 0.05`). Hogere `nu_b` → meer kapitaal → lagere rente; `nu_b = 0` reproduceert het basismodel exact.
 
 ## Beleidsscenario's (par. 6 dissertatie)
 
@@ -178,7 +208,6 @@ De webapp implementeert deze scenario's als preset-knoppen en toont ook de consu
 3. **Exogeen landaandeel**: endogene landallocatie (par. 3.3.2.4) ontbreekt.
 4. **Eén regio**: geen 18-regio/biomen structuur.
 5. **Geen directe Hector-koppeling**: de klimaatmodule is Hector-geïnspireerd maar niet gekoppeld aan de Hector C++ code (bijlage A).
-6. **Kalibratie**: de steady-state rente is hoog; herkalibratie is toekomstig werk.
 
 ## Toekomstige verbeteringen (v4)
 
@@ -188,4 +217,3 @@ De webapp implementeert deze scenario's als preset-knoppen en toont ook de consu
 - [ ] 18 regio's/biomen zoals Kotlikoff et al. (2021)
 - [ ] Directe Hector-koppeling via Python/R interface (bijlage A)
 - [ ] Welfare analyse per generatie (zoals Kotlikoff et al.)
-- [ ] Herkalibratie voor een realistische steady-state rente
