@@ -1,26 +1,26 @@
 parameter,value,description,source
-β,0.99,Discount factor (annual),Standard DSGE
-α,0.33,Capital share in final production,Jansen (2020)/Heylen & Van de Kerckhove (2019)
-η_e,0.05,Energy share in final production,Calibrated
-δ_k,0.08,Capital depreciation (annual),Standard (8% per year)
-χ,2.0,Leisure parameter in utility,Calibrated
-φ,1.0,Frisch elasticity of labor,Standard
+beta,0.99,Discount factor (annual),Standard DSGE
+capital_share,0.33,Capital share in final production,Jansen (2020)/Heylen & Van de Kerckhove (2019)
+eta_e,0.05,Energy share in final production,Calibrated
+delta_k,0.08,Capital depreciation (annual),Standard (8% per year)
+chi,2.0,Leisure parameter in utility,Calibrated
+phi,1.0,Frisch elasticity of labor,Standard
 B_e,1.0,Energy technology parameter,Normalized
-α_i,0.33,Capital share in energy production,Same as final sector
+energy_capital_share,0.33,Capital share in energy production,Same as final sector
 s_e,0.1,Share of factors to energy sector,Calibrated
-σ_e,2.0,Elasticity of clean/dirty substitution,Jansen (2020): λ=2
-φ_0,0.5,Base dirty energy share,Calibrated to ~50% dirty
-κ,0.02,Emission coefficient (GtC per unit dirty),Calibrated to Belgian emissions
-δ_a,0.02,Atmospheric CO2 decay,Hector/DICE
-δ_u,0.01,Upper ocean CO2 decay,Hector/DICE
-δ_l,0.001,Lower ocean CO2 decay,Hector/DICE
-φ_au,0.05,Atmosphere-upper ocean exchange,Hector/DICE
-φ_ul,0.02,Upper-lower ocean exchange,Hector/DICE
-η_T,0.5,Radiative forcing coefficient,DICE
-λ_a,0.1,Atmospheric temperature decay,DICE
-λ_d,0.01,Deep ocean temperature decay,DICE
-λ_au,0.05,Atmosphere-deep ocean heat exchange,DICE
+elasticity_e,2.0,Elasticity of clean/dirty substitution,Jansen (2020): lambda=2
+phi_0,0.5,Base dirty energy share,Calibrated to ~50% dirty
+kappa,0.02,Emission coefficient (GtC per unit dirty),Calibrated to Belgian emissions
+delta_a,0.02,Atmospheric CO2 decay,Hector/DICE
+delta_u,0.01,Upper ocean CO2 decay,Hector/DICE
+delta_l,0.001,Lower ocean CO2 decay,Hector/DICE
+phi_au,0.05,Atmosphere-upper ocean exchange,Hector/DICE
+phi_ul,0.02,Upper-lower ocean exchange,Hector/DICE
+eta_T,0.5,Radiative forcing coefficient,DICE
+lambda_a,0.1,Atmospheric temperature decay,DICE
+lambda_d,0.01,Deep ocean temperature decay,DICE
+lambda_au,0.05,Atmosphere-deep ocean heat exchange,DICE
 CO2_pre,600.0,Pre-industrial CO2 (GtC),IPCC (~280 ppm ≈ 600 GtC)
-π1,0.0,Linear damage term,DICE-2016R
-π2,0.00236,Quadratic damage term,DICE-2016R
+pi1,0.0,Linear damage term,DICE-2016R
+pi2,0.00236,Quadratic damage term,DICE-2016R
 Z,1.0,Exogenous TFP,Normalized

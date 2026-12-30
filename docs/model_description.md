@@ -22,19 +22,19 @@ U = Σ beta^t * [ln(C_t) + chi * leisure_t]
 Cobb-Douglas productie met energy als input:
 
 ```
-Y_t = A_t * K_t^alpha * L_t^(1-alpha-eta_e) * E_t^eta_e
+Y_t = A_t * K_t^capital_share * L_t^(1-capital_share-eta_e) * E_t^eta_e
 ```
 
 Factor vraag:
-- Kapitaal: `R_t = alpha * Y_t / K_t`
-- Arbeid: `W_t = (1-alpha-eta_e) * Y_t / L_t`
+- Kapitaal: `R_t = capital_share * Y_t / K_t`
+- Arbeid: `W_t = (1-capital_share-eta_e) * Y_t / L_t`
 
 ### 3. Energy Sector
 
 Total energy productie:
 
 ```
-E_t = B_e * (s_e*K_t)^alpha_i * (s_e*L_t)^(1-alpha_i)
+E_t = B_e * (s_e*K_t)^energy_capital_share * (s_e*L_t)^(1-energy_capital_share)
 ```
 
 Clean/dirty split (door koolstofbelasting beïnvloed):

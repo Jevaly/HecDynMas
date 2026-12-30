@@ -80,7 +80,7 @@ Het model is gekalibreerd op Belgische data (1995–2007), analoog aan Jansen (2
 
 | Parameter | Waarde | Beschrijving |
 |-----------|--------|--------------|
-| alpha (kapitaalaandeel) | 0.33 | Capital share in production |
+| capital_share (kapitaalaandeel) | 0.33 | Capital share in production |
 | beta (discount factor, jaarlijks) | 0.99 | Time preference |
 | elasticity_e (elasticiteit clean/dirty) | 2.0 | Substitutie tussen energy types |
 | kappa (emissie coëfficient) | 0.02 | GtC per eenheid dirty energy |

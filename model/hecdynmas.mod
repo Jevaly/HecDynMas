@@ -29,53 +29,53 @@
 // =============================================================================
 // PREFERENTIE- EN TECHNOLOGIEPARAMETERS
 // =============================================================================
-parameters beta, alpha, eta_e, delta_k, chi, phi,
-    B_e, alpha_i, s_e, elasticity_e, phi_0,
+parameters beta, capital_share, eta_e, delta_k, chi, phi,
+    B_e, energy_capital_share, s_e, elasticity_e, phi_0,
     kappa, delta_a, delta_u, delta_l, phi_au, phi_ul,
     eta_T, lambda_a, lambda_d, lambda_au, CO2_pre,
     pi1, pi2, Z;
 
-beta        = 0.99      // Discount factor (jaarlijks)
-alpha       = 0.33      // Kapitaalaandeel in finale productie
-eta_e       = 0.05      // Energy-aandeel in finale productie
-delta_k     = 0.08      // Depreciatie rate kapitaal
-chi         = 2.0       // Leisure parameter in utility
-phi         = 1.0       // Frisch elasticiteit arbeid
+beta = 0.99; // Discount factor (jaarlijks)
+capital_share = 0.33; // Kapitaalaandeel in finale productie
+eta_e = 0.05; // Energy-aandeel in finale productie
+delta_k = 0.08; // Depreciatie rate kapitaal
+chi = 2.0; // Leisure parameter in utility
+phi = 1.0; // Frisch elasticiteit arbeid
 
 // =============================================================================
 // ENERGY SECTOR PARAMETERS
 // =============================================================================
-B_e         = 1.0       // Energy technologie parameter
-alpha_i     = 0.33      // Kapitaalaandeel in energy productie
-s_e         = 0.1       // Aandeel van K, L dat naar energy sector gaat
-elasticity_e     = 2.0       // Elasticiteit clean/dirty substitutie
-phi_0       = 0.5       // Basis dirty energy share (bij tax=0)
+B_e = 1.0; // Energy technologie parameter
+energy_capital_share = 0.33; // Kapitaalaandeel in energy productie
+s_e = 0.1; // Aandeel van K, L dat naar energy sector gaat
+elasticity_e = 2.0; // Elasticiteit clean/dirty substitutie
+phi_0 = 0.5; // Basis dirty energy share (bij tax=0)
 
 // =============================================================================
 // EMISSIE- EN KOOLSTOFCYCUS PARAMETERS
 // =============================================================================
-kappa       = 0.02      // Emissie coëfficient (GtC per eenheid dirty energy)
-delta_a     = 0.02      // Atmosferisch CO2 decay
-delta_u     = 0.01      // Upper ocean CO2 decay
-delta_l     = 0.001     // Lower ocean CO2 decay
-phi_au      = 0.05      // Uitwisseling atmosfeer <-> upper ocean
-phi_ul      = 0.02      // Uitwisseling upper <-> lower ocean
+kappa = 0.02; // Emissie coëfficient (GtC per eenheid dirty energy)
+delta_a = 0.02; // Atmosferisch CO2 decay
+delta_u = 0.01; // Upper ocean CO2 decay
+delta_l = 0.001; // Lower ocean CO2 decay
+phi_au = 0.05; // Uitwisseling atmosfeer <-> upper ocean
+phi_ul = 0.02; // Uitwisseling upper <-> lower ocean
 
 // =============================================================================
 // TEMPERATUUR PARAMETERS
 // =============================================================================
-eta_T       = 0.5       // Radiative forcing coëfficient
-lambda_a    = 0.1       // Atmosferisch temperatuur decay
-lambda_d    = 0.01      // Diepe ocean temperatuur decay
-lambda_au   = 0.05      // Warmte-uitwisseling atmosfeer <-> diep ocean
-CO2_pre     = 600.0     // Pre-industriële CO2 (GtC)
+eta_T = 0.5; // Radiative forcing coëfficient
+lambda_a = 0.1; // Atmosferisch temperatuur decay
+lambda_d = 0.01; // Diepe ocean temperatuur decay
+lambda_au = 0.05; // Warmte-uitwisseling atmosfeer <-> diep ocean
+CO2_pre = 600.0; // Pre-industriële CO2 (GtC)
 
 // =============================================================================
 // DAMAGE FUNCTIE PARAMETERS (Nordhaus DICE-stijl)
 // =============================================================================
-pi1         = 0.0       // Lineaire damage term
-pi2         = 0.00236   // Kwadratische damage term
-Z           = 1.0       // Exogene TFP
+pi1 = 0.0; // Lineaire damage term
+pi2 = 0.00236; // Kwadratische damage term
+Z = 1.0; // Exogene TFP
 
 // =============================================================================
 // VARIABELEN DECLARATIE
@@ -100,20 +100,20 @@ model;
     // -----------------------------------------------------------------------
     // FINALE SECTOR
     // -----------------------------------------------------------------------
-    // Cobb-Douglas productie: Y = A * K^alpha * L^(1-alpha-eta_e) * E^eta_e
-    Y = A * K^alpha * L^(1-alpha-eta_e) * E^eta_e;
+    // Cobb-Douglas productie: Y = A * K^capital_share * L^(1-capital_share-eta_e) * E^eta_e
+    Y = A * K^capital_share * L^(1-capital_share-eta_e) * E^eta_e;
 
     // Kapitaal vraag (marginal product = rental rate)
-    R = alpha * Y / K;
+    R = capital_share * Y / K;
 
     // Arbeid vraag (marginal product = loon)
-    W = (1-alpha-eta_e) * Y / L;
+    W = (1-capital_share-eta_e) * Y / L;
 
     // -----------------------------------------------------------------------
     // ENERGY SECTOR
     // -----------------------------------------------------------------------
     // Total energy productie uit K en L
-    E = B_e * (s_e*K)^alpha_i * (s_e*L)^(1-alpha_i);
+    E = B_e * (s_e*K)^energy_capital_share * (s_e*L)^(1-energy_capital_share);
 
     // Dirty energy share: daalt met koolstofbelasting
     E_d = phi_0 * (1+tax)^(-elasticity_e) * E;
@@ -199,14 +199,14 @@ check;
 // CALIBRATIE (optioneel)
 // =============================================================================
 // estimated_params;
-//     alpha, 0.33;
+//     capital_share, 0.33;
 //     beta, 0.99;
 //     delta_k, 0.08;
 //     kappa, 0.02;
 //     pi2, 0.00236;
 // end;
 // estimated_params_bounds;
-//     alpha, [0.2, 0.5];
+//     capital_share, [0.2, 0.5];
 //     beta, [0.95, 0.999];
 //     delta_k, [0.05, 0.15];
 //     kappa, [0.001, 0.1];
