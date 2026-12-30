@@ -10,9 +10,9 @@
 <body>
   <header class="hero">
     <div>
-      <p class="eyebrow">Interactief macro-ecologisch model</p>
+      <p class="eyebrow">Interactief macro-ecologisch model · v2</p>
       <h1>HecDynMas</h1>
-      <p class="hero-description">Verken hoe parameters en een koolstofbelasting de Belgische economie en het klimaatpad veranderen.</p>
+      <p class="hero-description">Verken hoe belastingen, koolstofprijs en beleidsscenario's (growth, degrowth, regrowth) de Belgische economie, de vegetatie en het klimaatpad veranderen.</p>
     </div>
     <span class="local-badge">Lokale Dynare-simulatie</span>
   </header>
@@ -25,7 +25,8 @@
         </div>
         <span class="info-hint">i voor uitleg</span>
       </div>
-      <p class="panel-description">Sleep een parameter om de simulatie bij te werken. Open het infoboxje voor de betekenis.</p>
+      <p class="panel-description">Kies een beleidsscenario of sleep een parameter om de simulatie bij te werken. Open het infoboxje voor de betekenis.</p>
+      <div id="scenarios" class="scenarios" role="group" aria-label="Beleidsscenario's"></div>
       <div id="controls"></div>
       <button id="reset" type="button">Herstel standaardwaarden</button>
     </aside>
@@ -41,7 +42,7 @@
       <div id="charts"></div>
     </section>
   </main>
-  <footer>Alle simulaties lopen lokaal via Dynare en Octave.</footer>
+  <footer>Alle simulaties lopen lokaal via Dynare en Octave. Modelstructuur volgens Van Lysebettens (UGent, 2023).</footer>
   <noscript>JavaScript is vereist voor deze webapp.</noscript>
   <script src="app.js"></script>
 </body>

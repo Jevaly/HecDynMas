@@ -30,24 +30,24 @@ const parameterDefinitions = [
     description: 'Fraction van de kapitaalvoorraad dat per periode afneemt door slijtage en veroudering.'
   },
   {
-    key: 'pi2',
-    label: 'Klimaatschadeparameter',
-    symbol: 'π₂',
-    min: 0.0001,
-    max: 0.005,
-    step: 0.0001,
-    value: 0.00236,
-    description: 'Sterkte van de niet-lineaire klimaatschade. In het model bepaalt π₂ samen met de temperatuur de TFP-verliesfunctie D = π₁T_a² + π₂T_a⁴.'
-  },
-  {
     key: 'kappa',
     label: 'Emissiecoëfficient',
     symbol: 'κ',
+    min: 10,
+    max: 300,
+    step: 5,
+    value: 150,
+    description: 'Hoeveel CO₂ (GtC) per eenheid dirty energy wordt uitgestoten. Hogere waarden maken het klimaatpad gevoeliger voor energieproductie.'
+  },
+  {
+    key: 'nu_d',
+    label: 'Klimaatschadeparameter',
+    symbol: 'ν_d',
     min: 0.001,
-    max: 0.10,
-    step: 0.001,
-    value: 0.02,
-    description: 'Hoeveel CO₂ per eenheid dirty energy wordt uitgestoten in het model.'
+    max: 0.20,
+    step: 0.005,
+    value: 0.05,
+    description: 'Sterkte van de klimaatschade volgens de Krusell-Smith functie: Z = 0,02 + 0,98·exp(−ν_d·(T−T*)²). Hogere waarden betekenen meer TFP-verlies bij opwarming.'
   },
   {
     key: 'phi_0',
@@ -70,6 +70,56 @@ const parameterDefinitions = [
     description: 'Geeft aan hoe sterk het dirty energy-aandeel daalt wanneer de koolstofbelasting stijgt.'
   },
   {
+    key: 'h_e',
+    label: 'Land naar energy sector',
+    symbol: 'h_e',
+    min: 0.05,
+    max: 0.60,
+    step: 0.01,
+    value: 0.2,
+    description: 'Aandeel van de vaste landvoorraad dat naar energy productie gaat. De rest blijft beschikbaar voor vegetatie en koolstofopslag; meer energy-land betekent ook meer landgebruikswijziging (LUC).'
+  },
+  {
+    key: 'g_v',
+    label: 'Investering in vegetatie',
+    symbol: 'g_v',
+    min: 0.0,
+    max: 0.10,
+    step: 0.005,
+    value: 0.01,
+    description: 'Aandeel van de output dat de overheid investeert in vegetatie (het "regrowth"-instrument). Deze investering bouwt de vegetatie-koolstofvoorraad C_v op, die het nut verhoogt en koolstof vastlegt.'
+  },
+  {
+    key: 'tau_w',
+    label: 'Loonbelasting',
+    symbol: 'τ_w',
+    min: 0.0,
+    max: 0.50,
+    step: 0.01,
+    value: 0.20,
+    description: 'Belasting op arbeidsinkomen. Verlaagt het nettoloon en drukt het arbeidenaanbod.'
+  },
+  {
+    key: 'tau_k',
+    label: 'Kapitaalbelasting',
+    symbol: 'τ_k',
+    min: 0.0,
+    max: 0.50,
+    step: 0.01,
+    value: 0.10,
+    description: 'Belasting op het kapitaalinkomen. Verlaagt het nettorendement op sparen en investeringen.'
+  },
+  {
+    key: 'tau_c',
+    label: 'Consumptiebelasting',
+    symbol: 'τ_c',
+    min: 0.0,
+    max: 0.30,
+    step: 0.01,
+    value: 0.05,
+    description: 'Belasting op consumptie. Maakt consumptie duurder ten opzichte van sparen en vrije tijd.'
+  },
+  {
     key: 'tax_shock',
     label: 'Koolstofbelasting',
     symbol: 'tax',
@@ -77,22 +127,24 @@ const parameterDefinitions = [
     max: 0.20,
     step: 0.005,
     value: 0.05,
-    description: 'Permanente koolstofbelasting in de simulatie. Een waarde van 0,05 komt in de modelformulering overeen met 5%.'
+    description: 'Permanente koolstofbelasting per eenheid dirty energy in de simulatie. Verlaagt dirty energy, emissies en daarmee de temperatuur en klimaatschade.'
   }
 ];
 
+const scenarioPresets = {
+  growth: { label: 'Growth (basis)', values: { tax_shock: 0.02, g_v: 0.01 } },
+  degrowth: { label: 'Degrowth', values: { tax_shock: 0.15, g_v: 0.01 } },
+  regrowth: { label: 'Regrowth', values: { tax_shock: 0.05, g_v: 0.05 } }
+};
+
 const variableDefinitions = {
-  K: {
-    label: 'Kapitaalvoorraad',
-    description: 'De voorraad kapitaal die wordt gebruikt in de productie. Investeringen bouwen deze voorraad op en depreciatie laat haar afnemen.'
-  },
   Y: {
     label: 'BBP / productie',
-    description: 'Totale productie in het model, bepaald door technologie, kapitaal, arbeid en energie.'
+    description: 'Totale productie in het model, bepaald door technologie, kapitaal, arbeid en energie. Klimaatschade verlaagt via TFP (A) de productiviteit.'
   },
   C: {
-    label: 'Consumentconsumptie',
-    description: 'Consumptie van het representatieve huishouden.'
+    label: 'Consumentenconsumptie',
+    description: 'Consumptie van het huishouden. Hangt af van output, investeringen en overheidsbestedingen.'
   },
   E_d: {
     label: 'Dirty energy',
@@ -100,19 +152,27 @@ const variableDefinitions = {
   },
   CO2_a: {
     label: 'CO₂ in de atmosfeer',
-    description: 'CO₂-concentratie in de atmosfeer als afwijking van het pre-industriële niveau. Emissies uit dirty energy verhogen deze stock.'
+    description: 'CO₂-concentratie in de atmosfeer als afwijking van het pre-industriële niveau (GtC). Emissies uit dirty energy verhogen deze stock; vegetatie en ocean nemen koolstof op.'
   },
   T_a: {
-    label: 'Atmosferische temperatuur',
-    description: 'Temperatuuranomalie in de atmosfeer. Zij reageert op CO₂ in de atmosfeer en op warmte-uitwisseling met de diepzee.'
+    label: 'Temperatuuranomalie',
+    description: 'Atmosferische temperatuuranomalie (°C ten opzichte van 1900). Reageert op CO₂ in de atmosfeer en op warmte-uitwisseling met de diepzee.'
   },
-  G: {
-    label: 'Overheidsconsumptie',
-    description: 'Overheidsconsumptie in het model. De koolstofinkomsten worden volledig als overheidsconsumptie besteed: G = tax × E_d.'
+  D: {
+    label: 'Klimaatschade',
+    description: 'Fraction van de TFP die verloren gaat door opwarming, volgens de Krusell-Smith damage functie D = 1 − Z(T)/Z(1900).'
+  },
+  C_v: {
+    label: 'Vegetatie-koolstof',
+    description: 'Koolstofvoorraad in vegetatie (GtC). Groeit door CO₂-opname en overheidsinvesteringen (regrowth), en wordt afgebroken naar detritus en bodem.'
+  },
+  U: {
+    label: 'Periode-nut',
+    description: 'Nut van het huishouden per periode: log-consumptie, min de last van arbeid, plus de waarde van vegetatie (ν·ln C_v).'
   }
 };
 
-const chartVariables = ['K', 'Y', 'C', 'E_d', 'CO2_a', 'T_a', 'G'];
+const chartVariables = ['Y', 'C', 'E_d', 'CO2_a', 'T_a', 'D', 'C_v', 'U'];
 const controlsElement = document.getElementById('controls');
 const statusElement = document.getElementById('status');
 const chartsElement = document.getElementById('charts');
@@ -178,6 +238,39 @@ function buildControls() {
     control.append(heading, input);
     controlsElement.appendChild(control);
   }
+}
+
+function buildScenarioButtons() {
+  const container = document.getElementById('scenarios');
+  for (const [key, preset] of Object.entries(scenarioPresets)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'scenario-button';
+    button.dataset.scenario = key;
+    button.textContent = preset.label;
+    button.addEventListener('click', () => applyScenario(key));
+    container.appendChild(button);
+  }
+}
+
+function setParameterValue(key, value) {
+  const input = controlsElement.querySelector(`input[data-parameter="${key}"]`);
+  if (!input) {
+    return;
+  }
+  input.value = value;
+  input.closest('.control').querySelector('output').textContent = value;
+}
+
+function applyScenario(key) {
+  const preset = scenarioPresets[key];
+  for (const definition of parameterDefinitions) {
+    setParameterValue(definition.key, definition.value);
+  }
+  for (const [param, value] of Object.entries(preset.values)) {
+    setParameterValue(param, value);
+  }
+  scheduleSimulation();
 }
 
 function currentParameters() {
@@ -350,4 +443,5 @@ document.getElementById('reset').addEventListener('click', () => {
 });
 
 buildControls();
+buildScenarioButtons();
 simulate();

@@ -1,26 +1,43 @@
 parameter,value,description,source
 beta,0.95,Discount factor (annual),Standard DSGE
-capital_share,0.33,Capital share in final production,Jansen (2020)/Heylen & Van de Kerckhove (2019)
+capital_share,0.33,Capital share in final production,"Jansen (2020) / Kotlikoff et al. (2019)"
 eta_e,0.05,Energy share in final production,Calibrated
 delta_k,0.08,Capital depreciation (annual),Standard (8% per year)
-chi,2.0,Leisure parameter in utility,Calibrated
-phi,1.0,Frisch elasticity of labor,Standard
+chi,2.0,Leisure/labor parameter in utility,Calibrated
+phi,1.0,Inverse Frisch elasticity of labor,Standard
+nu_veg,0.1,Relative preference for vegetation in utility (eq. 13),"Van Lysebettens (2023), UGent"
 B_e,1.0,Energy technology parameter,Normalized
 energy_capital_share,0.33,Capital share in energy production,Same as final sector
 s_e,0.1,Share of factors to energy sector,Calibrated
 elasticity_e,2.0,Elasticity of clean/dirty substitution,Jansen (2020): lambda=2
 phi_0,0.5,Base dirty energy share,Calibrated to ~50% dirty
-kappa,0.02,Emission coefficient (GtC per unit dirty),Calibrated to Belgian emissions
-delta_a,0.02,Atmospheric CO2 decay,Hector/DICE
-delta_u,0.01,Upper ocean CO2 decay,Hector/DICE
-delta_l,0.001,Lower ocean CO2 decay,Hector/DICE
-phi_au,0.05,Atmosphere-upper ocean exchange,Hector/DICE
-phi_ul,0.02,Upper-lower ocean exchange,Hector/DICE
-eta_T,0.5,Radiative forcing coefficient,DICE
+land_elast,0.1,Elasticity of energy production w.r.t. land (eq. 7),"Van Lysebettens (2023), par. 3.3.2.3"
+h_e,0.2,Share of land allocated to energy production,Calibrated; competition with ecological land use
+H_bar,1.0,Total land supply (normalized),Fixed supply per dissertatie par. 3.3.2.4
+kappa,150,Emission coefficient (GtC per unit dirty energy),Calibrated to ~10 GtC/yr steady-state emissions (IEA/EIA)
+delta_a,0.02,Atmospheric CO2 decay,Hector / Hartin et al. (2015)
+delta_u,0.01,Upper ocean CO2 decay,Hector / Hartin et al. (2015)
+delta_l,0.001,Lower ocean CO2 decay,Hector / Hartin et al. (2015)
+phi_au,0.05,Atmosphere-upper ocean exchange,Hector / Hartin et al. (2015)
+phi_ul,0.02,Upper-lower ocean exchange,Hector / Hartin et al. (2015)
+phi_aq,0.05,CO2 uptake by vegetation per unit atmospheric CO2,Hector terrestrial cycle / Hartin et al. (2015)
+delta_v,0.05,Vegetation carbon decay,Hector terrestrial cycle
+delta_d,0.02,Detritus carbon decay,Hector terrestrial cycle
+delta_s,0.005,Soil carbon decay,Hector terrestrial cycle
+phi_luc,0.02,Land use change (LUC) from energy land (eq. 1),"Van Lysebettens (2023), par. 3.2.2"
+conv_gv,10,Conversion of vegetation investment to carbon stock,Calibrated
+eta_T,0.5,Radiative forcing coefficient,DICE / Hector
 lambda_a,0.1,Atmospheric temperature decay,DICE
 lambda_d,0.01,Deep ocean temperature decay,DICE
 lambda_au,0.05,Atmosphere-deep ocean heat exchange,DICE
-CO2_pre,600.0,Pre-industrial CO2 (GtC),IPCC (~280 ppm ≈ 600 GtC)
-pi1,0.0,Linear damage term,DICE-2016R
-pi2,0.00236,Quadratic damage term,DICE-2016R
-Z,1.0,Exogenous TFP,Normalized
+CO2_pre,600.0,Pre-industrial CO2 (GtC),IPCC (~280 ppm ~ 600 GtC)
+nu_d,0.05,Damage parameter of Krusell-Smith function (eq. 11),Krusell & Smith (2022)
+T_star,0.0,Optimal temperature anomaly (reference 1900),Krusell & Smith (2022): calibration choice
+Z_ref,1.0,Derived: Z at reference temperature (eq. 12),Derived from nu_d and T_star
+Z,1.0,Exogenous TFP trend,Normalized
+tau_w,0.20,Labor tax (employee) (eq. 14),"Van Lysebettens (2023), eq. 14"
+tau_k,0.10,Capital tax (eq. 14),"Van Lysebettens (2023), eq. 14"
+tau_c,0.05,Consumption tax (eq. 14),"Van Lysebettens (2023), eq. 14"
+g_y,0.02,Productive investment in clean technology (share of Y) (eq. 19-20),"Van Lysebettens (2023), eq. 20"
+g_v,0.01,Productive investment in vegetation / regrowth (share of Y) (eq. 19-20),"Van Lysebettens (2023), par. 6.3"
+g_c,0.10,Government consumption (share of Y) (eq. 19),"Van Lysebettens (2023), eq. 19"

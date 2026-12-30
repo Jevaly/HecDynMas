@@ -252,9 +252,33 @@ input[type="range"] {
 
 #reset:focus-visible,
 .info-box summary:focus-visible,
-input[type="range"]:focus-visible {
+input[type="range"]:focus-visible,
+.scenario-button:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
+}
+
+.scenarios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.scenario-button {
+  flex: 1 1 30%;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--primary);
+  border-radius: 0.65rem;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.scenario-button:hover {
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 .results {
