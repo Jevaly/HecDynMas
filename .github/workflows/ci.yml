@@ -57,4 +57,5 @@ jobs:
           octave --version
 
       - name: Run Dynare model
-        run: octave --no-gui --eval "dynare('model/hecdynmas.mod')"
+        working-directory: model
+        run: octave --no-gui --eval "dynare('hecdynmas.mod')"
