@@ -338,6 +338,13 @@ input[type="range"]:focus-visible,
   stroke-width: 1;
 }
 
+.chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.45;
+}
+
 .chart-line {
   fill: none;
   stroke: var(--primary);

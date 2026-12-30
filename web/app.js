@@ -388,19 +388,35 @@ function createSvgElement(tag, attributes = {}) {
   return element;
 }
 
+function formatTick(value, span) {
+  const magnitude = Math.max(Math.abs(value), span);
+  if (magnitude >= 100) return value.toFixed(0);
+  if (magnitude >= 10) return value.toFixed(1);
+  if (magnitude >= 1) return value.toFixed(2);
+  if (magnitude >= 0.1) return value.toFixed(3);
+  if (magnitude >= 0.01) return value.toFixed(4);
+  if (magnitude >= 0.001) return value.toFixed(5);
+  return value.toExponential(1);
+}
+
 function createChart(name, values) {
   const definition = variableDefinitions[name];
   const width = 640;
   const height = 240;
-  const margin = 42;
+  const marginLeft = 66;
+  const marginRight = 20;
+  const marginTop = 18;
+  const marginBottom = 34;
   const minimum = Math.min(...values);
   const maximum = Math.max(...values);
   const span = maximum - minimum || 1;
-  const xStep = (width - 2 * margin) / (values.length - 1);
+  const plotWidth = width - marginLeft - marginRight;
+  const plotHeight = height - marginTop - marginBottom;
+  const xStep = plotWidth / (values.length - 1);
+  const yOf = (value) => marginTop + (1 - (value - minimum) / span) * plotHeight;
   const points = values.map((value, index) => {
-    const x = margin + index * xStep;
-    const y = height - margin - ((value - minimum) / span) * (height - 2 * margin);
-    return `${x},${y}`;
+    const x = marginLeft + index * xStep;
+    return `${x},${yOf(value)}`;
   }).join(' ');
   const card = document.createElement('article');
   card.className = 'chart';
@@ -419,38 +435,47 @@ function createChart(name, values) {
     role: 'img',
     'aria-label': `${name}: ${definition.label} over ${values.length - 2} perioden`
   });
-  const axis = createSvgElement('line', {
-    x1: margin,
-    y1: height - margin,
-    x2: width - margin,
-    y2: height - margin,
+  const yAxis = createSvgElement('line', {
+    x1: marginLeft, y1: marginTop, x2: marginLeft, y2: height - marginBottom,
     class: 'chart-axis'
   });
+  const xAxis = createSvgElement('line', {
+    x1: marginLeft, y1: height - marginBottom, x2: width - marginRight, y2: height - marginBottom,
+    class: 'chart-axis'
+  });
+  svg.append(yAxis, xAxis);
+  const tickCount = 4;
+  for (let i = 0; i <= tickCount; i++) {
+    const fraction = i / tickCount;
+    const value = minimum + fraction * span;
+    const y = yOf(value);
+    const grid = createSvgElement('line', {
+      x1: marginLeft, y1: y, x2: width - marginRight, y2: y,
+      class: 'chart-grid'
+    });
+    const tick = createSvgElement('text', {
+      x: marginLeft - 8, y: y + 4,
+      class: 'chart-text',
+      'text-anchor': 'end'
+    });
+    tick.textContent = formatTick(value, span);
+    svg.append(grid, tick);
+  }
   const line = createSvgElement('polyline', {
     points,
     class: 'chart-line'
   });
-  const minimumText = createSvgElement('text', {
-    x: margin,
-    y: height - 8,
-    class: 'chart-text'
+  svg.append(line);
+  const periodStart = createSvgElement('text', {
+    x: marginLeft, y: height - 10, class: 'chart-text'
   });
-  minimumText.textContent = minimum.toFixed(5);
-  const maximumText = createSvgElement('text', {
-    x: width - margin,
-    y: margin - 8,
-    class: 'chart-text',
-    'text-anchor': 'end'
+  periodStart.textContent = 'periode 0';
+  const periodEnd = createSvgElement('text', {
+    x: width - marginRight, y: height - 10,
+    class: 'chart-text', 'text-anchor': 'end'
   });
-  maximumText.textContent = maximum.toFixed(5);
-  const periodText = createSvgElement('text', {
-    x: width - margin,
-    y: height - 8,
-    class: 'chart-text',
-    'text-anchor': 'end'
-  });
-  periodText.textContent = `periode ${values.length - 2}`;
-  svg.append(axis, line, minimumText, maximumText, periodText);
+  periodEnd.textContent = `periode ${values.length - 2}`;
+  svg.append(periodStart, periodEnd);
   card.append(heading, svg);
   return card;
 }
