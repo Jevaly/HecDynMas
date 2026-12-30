@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'vibe/**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python-checks:
+    name: Python, web and data checks
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Compile Python scripts
+        run: python -m py_compile climate/hector_interface.py climate/run_simulation.py web/server.py
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check JavaScript syntax
+        run: node --check web/app.js
+
+      - name: Check web parameter rendering
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, 'web')
+          import server
+
+          text = server.render_mod({'beta': 0.96, 'tax_shock': 0.1})
+          assert 'beta = 0.96;' in text
+          assert 'endval;\n    tax = 0.1;' in text
+          print('Web parameter rendering: OK')
+          PY
+
+      - name: Validate calibration CSV
+        run: |
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+
+          path = Path('data/belgium_calibration.csv')
+          with path.open(newline='', encoding='utf-8') as handle:
+              rows = list(csv.DictReader(handle))
+
+          assert rows, 'Calibration CSV is empty'
+          expected = {'parameter', 'value', 'description', 'source'}
+          assert expected <= set(rows[0]), 'Missing calibration CSV columns'
+          print(f'Validated {len(rows)} calibration parameters')
+          PY
+
+  dynare-check:
+    name: Dynare model check
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Dynare and Octave
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dynare octave
+          octave --version
+
+      - name: Run Dynare model
+        working-directory: model
+        run: octave --no-gui --eval "dynare('hecdynmas.mod')"

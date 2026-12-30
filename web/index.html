@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactieve Dynare-simulaties voor het HecDynMas macro-ecologische model.">
+  <title>HecDynMas · interactieve simulatie</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Interactief macro-ecologisch model · v2</p>
+      <h1>HecDynMas</h1>
+      <p class="hero-description">Verken hoe belastingen, koolstofprijs en beleidsscenario's (growth, degrowth, regrowth) de Belgische economie, de vegetatie en het klimaatpad veranderen.</p>
+    </div>
+    <span class="local-badge">Lokale Dynare-simulatie</span>
+  </header>
+  <main>
+    <aside class="sidebar" aria-labelledby="parameters-title">
+      <div class="panel-heading">
+        <div>
+          <p class="section-kicker">Invoer</p>
+          <h2 id="parameters-title">Parameters</h2>
+        </div>
+        <span class="info-hint">i voor uitleg</span>
+      </div>
+      <p class="panel-description">Kies een beleidsscenario of sleep een parameter om de simulatie bij te werken. Open het infoboxje voor de betekenis.</p>
+      <div id="scenarios" class="scenarios" role="group" aria-label="Beleidsscenario's"></div>
+      <div id="controls"></div>
+      <button id="reset" type="button">Herstel standaardwaarden</button>
+    </aside>
+    <section class="results" aria-labelledby="results-title">
+      <div id="status" class="status" role="status" aria-live="polite">Simulatie wordt gestart...</div>
+      <div class="results-heading">
+        <div>
+          <p class="section-kicker">Output</p>
+          <h2 id="results-title">Transitiepaden</h2>
+        </div>
+        <span class="cache-hint">Herhaalde combinaties komen uit de cache</span>
+      </div>
+      <div id="charts"></div>
+    </section>
+  </main>
+  <footer>Alle simulaties lopen lokaal via Dynare en Octave. Modelstructuur volgens Van Lysebettens (UGent, 2023).</footer>
+  <noscript>JavaScript is vereist voor deze webapp.</noscript>
+  <script src="app.js"></script>
+</body>
+</html>
