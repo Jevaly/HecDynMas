@@ -91,7 +91,7 @@ HecDynMas/
 │   └── belgium_calibration.csv # Kalibratieparameters
 ├── docs/
 │   ├── model_description.md    # Gedetailleerde modeldocumentatie
-│   └── HecDynMas_modelrapport.pdf # Gecompileerd modelrapport (v1)
+│   └── HecDynMas_modelrapport.pdf # Gecompileerd modelrapport (v3)
 └── web/
     ├── index.html              # Interactieve webvisualisatie
     ├── app.js                  # Parameters, scenario's en grafieken
