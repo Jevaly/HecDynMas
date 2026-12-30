@@ -1,5 +1,5 @@
 parameter,value,description,source
-beta,0.99,Discount factor (annual),Standard DSGE
+beta,0.95,Discount factor (annual),Standard DSGE
 capital_share,0.33,Capital share in final production,Jansen (2020)/Heylen & Van de Kerckhove (2019)
 eta_e,0.05,Energy share in final production,Calibrated
 delta_k,0.08,Capital depreciation (annual),Standard (8% per year)

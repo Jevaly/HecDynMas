@@ -48,6 +48,8 @@ E_c,t = E_t - E_d,t
 
 #### 4.1 Koolstofcyclus (driedelig)
 
+CO2_a, CO2_u en CO2_l zijn afwijkingen ten opzichte van het pre-industriële niveau.
+
 ```
 CO2_a,t = CO2_a,t-1 + kappa*E_d,t - phi_au*(CO2_a,t-1 - CO2_u,t-1) - delta_a*CO2_a,t-1
 CO2_u,t = CO2_u,t-1 + phi_au*(CO2_a,t-1 - CO2_u,t-1) - phi_ul*(CO2_u,t-1 - CO2_l,t-1) - delta_u*CO2_u,t-1
@@ -57,7 +59,7 @@ CO2_l,t = CO2_l,t-1 + phi_ul*(CO2_u,t-1 - CO2_l,t-1) - delta_l*CO2_l,t-1
 #### 4.2 Temperatuur (tweeboks)
 
 ```
-T_a,t = T_a,t-1 + eta_T*ln(CO2_a,t/CO2_pre) - lambda_a*T_a,t-1 + lambda_au*(T_d,t-1 - T_a,t-1)
+T_a,t = T_a,t-1 + eta_T*ln(1+CO2_a,t/CO2_pre) - lambda_a*T_a,t-1 + lambda_au*(T_d,t-1 - T_a,t-1)
 T_d,t = T_d,t-1 + lambda_au*(T_a,t-1 - T_d,t-1) - lambda_d*T_d,t-1
 ```
 
@@ -102,8 +104,11 @@ Zie `data/belgium_calibration.csv` voor de volledige parameterlijst.
 ### Dynare simulatie
 
 ```bash
-dynare model/hecdynmas.mod
+cd model
+octave --no-gui --eval "dynare('hecdynmas.mod')"
 ```
+
+De steady state wordt stap voor stap berekend door `hecdynmas_steadystate.m`. Het script lost eerst de economische vergelijkingen op bij een gegeven TFP, daarna de lineaire koolstof- en temperatuurvergelijkingen, en itereert tot TFP en alle variabelen consistent zijn.
 
 ### Met koolstofbelasting shock
 

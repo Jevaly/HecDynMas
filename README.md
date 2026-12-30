@@ -55,7 +55,8 @@ Dit model bouwt voort op drie bronnen:
 # of download van https://www.dynare.org/download/
 
 # 3. Draai het model
- dynare model/hecdynmas.mod
+ cd model
+ octave --no-gui --eval "dynare('hecdynmas.mod')"
 ```
 
 ### Projectstructuur
@@ -64,7 +65,8 @@ Dit model bouwt voort op drie bronnen:
 HecDynMas/
 ├── README.md
 ├── model/
-│   └── hecdynmas.mod           # Hoofd Dynare modelbestand
+│   ├── hecdynmas.mod           # Hoofd Dynare modelbestand
+│   └── hecdynmas_steadystate.m # Steady-state iteratie voor Dynare
 ├── climate/
 │   ├── hector_interface.py     # Python coupling met Hector (stub voor v1)
 │   └── run_simulation.py       # Voorbeeld simulatie script
@@ -81,7 +83,7 @@ Het model is gekalibreerd op Belgische data (1995–2007), analoog aan Jansen (2
 | Parameter | Waarde | Beschrijving |
 |-----------|--------|--------------|
 | capital_share (kapitaalaandeel) | 0.33 | Capital share in production |
-| beta (discount factor, jaarlijks) | 0.99 | Time preference |
+| beta (discount factor, jaarlijks) | 0.95 | Time preference |
 | elasticity_e (elasticiteit clean/dirty) | 2.0 | Substitutie tussen energy types |
 | kappa (emissie coëfficient) | 0.02 | GtC per eenheid dirty energy |
 | pi2 (damage parameter) | 0.00236 | Nordhaus DICE-2016R |

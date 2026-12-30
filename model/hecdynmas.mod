@@ -35,7 +35,7 @@ parameters beta, capital_share, eta_e, delta_k, chi, phi,
     eta_T, lambda_a, lambda_d, lambda_au, CO2_pre,
     pi1, pi2, Z;
 
-beta = 0.99; // Discount factor (jaarlijks)
+beta = 0.95; // Discount factor (jaarlijks)
 capital_share = 0.33; // Kapitaalaandeel in finale productie
 eta_e = 0.05; // Energy-aandeel in finale productie
 delta_k = 0.08; // Depreciatie rate kapitaal
@@ -143,7 +143,7 @@ model;
     // -----------------------------------------------------------------------
     // KLIMAATMODULE — Temperatuur (tweeboks)
     // -----------------------------------------------------------------------
-    T_a = T_a(-1) + eta_T * log(CO2_a/CO2_pre) - lambda_a*T_a(-1) + lambda_au*(T_d(-1) - T_a(-1));
+    T_a = T_a(-1) + eta_T * log(1+CO2_a/CO2_pre) - lambda_a*T_a(-1) + lambda_au*(T_d(-1) - T_a(-1));
     T_d = T_d(-1) + lambda_au*(T_a(-1) - T_d(-1)) - lambda_d*T_d(-1);
 
     // -----------------------------------------------------------------------
@@ -170,9 +170,9 @@ initval;
     E   = 0.1;
     E_c = 0.05;
     E_d = 0.05;
-    CO2_a   = 600.0;
-    CO2_u   = 300.0;
-    CO2_l   = 1200.0;
+    CO2_a   = 0.0;
+    CO2_u   = 0.0;
+    CO2_l   = 0.0;
     T_a     = 0.0;
     T_d     = 0.0;
     D       = 0.0;
@@ -200,7 +200,7 @@ check;
 // =============================================================================
 // estimated_params;
 //     capital_share, 0.33;
-//     beta, 0.99;
+//     beta, 0.95;
 //     delta_k, 0.08;
 //     kappa, 0.02;
 //     pi2, 0.00236;
