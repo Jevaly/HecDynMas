@@ -1,0 +1,476 @@
+
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[dutch]{babel}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlength{\tabcolsep}{3pt}
+
+\titleformat{\section}{\large\bfseries\color{blue!45!black}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\setlist{nosep,leftmargin=1.2em}
+\hypersetup{colorlinks=true, linkcolor=blue!45!black, urlcolor=blue!45!black}
+
+\title{\textbf{HecDynMas}\\[4pt]
+\large Geïntegreerd macro-ecologisch OLG-model met erfenismotief}
+\author{Modelrapport --- versie v3}
+\date{}
+
+
+\begin{document}
+\maketitle
+\vspace{1em}
+
+\section{Samenvatting en scope}
+
+HecDynMas combineert een Dynare DSGE-kern met overlapping-generations (OLG)-huishoudens
+en een erfenismotief (bequest motive) met een Hector-geïnspireerde klimaatmodule.
+Het model volgt de masterdissertatie van Van Lysebettens (Universiteit Gent, 2023)
+en bouwt verder op Kotlikoff et al. (2019, 2021), B. Jansen (2020),
+Hector/Hartin et al. (2015) en Krusell \& Smith (2022).
+
+Versie v3 telt \textbf{58 vergelijkingen en 58 variabelen}: 12 generatie-consumpties,
+11 vermogens, 9 arbeidsaanbod-variabelen, de erfenis $b$, aggregaten, productie,
+overheid en de klimaatmodule. De steady state wordt numeriek berekend met
+\texttt{fsolve}; daarna simuleert Dynare een perfect-foresight overgang over
+200 perioden naar een permanente koolstofbelasting van \texttt{tax = 0.05}.
+
+Dit rapport documenteert \textbf{iedere parameter}: hoe deze is geschat of
+gekalibreerd, op basis van welke data of literatuur, hoe hij in het model wordt
+gebruikt, en een \textbf{robuustheidcheck} per parameter. De robuustheidchecks
+bestaan uit het herberekenen van de steady state bij een lage en een hoge
+parameterwaarde binnen een plausibele bandbreedte (87 runs, allemaal
+geconvergeerd). De resultaten zijn modelunits, geen beleidsvoorspellingen.
+
+
+\section{Model in het kort}
+
+De volledige vergelijkingenset staat in \texttt{model/\hspace{0pt}hecdynmas.mod} en is
+uitgelegd in \texttt{docs/\hspace{0pt}model\_\hspace{0pt}description.md}. Hier volgen de kernvergelijkingen.
+
+\subsection{Huishoudens en erfenismotief}
+
+Elk huishouden leeft 12 perioden (j = 1..12), werkt in j = 1..9 en is gepensioneerd
+in j = 10..12. Met het erfenismotief laat elk huishouden een erfenis $b$ na en erft
+de volgende generatie dit als startvermogen: $\omega_0 = b_{-1}$ en
+$\omega_{12} = b$.
+
+\begin{align}
+U_t &= \sum_{i=1}^{12} \beta^{i-1}\left[\ln c_i + \chi\frac{(1-n_i)^{1-\theta}}{1-\theta}
+ + \nu_{veg}\ln C_v\right] + \nu_b \ln b \\
+(1+\tau_c)c_j + \omega_j &= (1-\tau_w)W n_j + pp\,\mathbf{1}_{j\ge 10} + z + \pi_E/12
+ + gross\,\omega_{j-1,-1} \\
+gross &= (1-\delta_k) + R(1-\tau_k)
+\end{align}
+
+De Euler-vergelijkingen voor j = 1..10 hebben geen belastingwig (dezelfde
+consumptiebelasting in beide perioden):
+\begin{align}
+1/c_j &= \beta\, gross / c_{j+1} \qquad (j = 1..10) \\
+1/c_{11} &= \beta\, gross\, (1+\tau_c)(1+\nu_b) / W_{12},
+\qquad W_{12} = pp + z + \pi_E/12 + gross\,\omega_{11,-1}
+\end{align}
+
+De erfenis-FOC en de arbeidsofferte van werkenden zijn:
+\begin{align}
+b &= \nu_b (1+\tau_c) c_{12} \\
+\chi\, c_j (1+\tau_c)(1-n_j)^{-\theta} &= W(1-\tau_w) \qquad (j = 1..9)
+\end{align}
+
+\subsection{Productie en energiesector}
+
+\begin{align}
+Y &= A K^{\alpha} L^{1-\alpha-\eta_e} E^{\eta_e} \\
+R &= \alpha Y/K, \qquad W = (1-\alpha-\eta_e)Y/L \\
+E &= B_e (h_e \bar{H})^{\ell_{land}} (s_e K)^{\theta_e} (s_e L)^{1-\theta_e} \\
+E_d &= \phi_0 (1+tax)^{-\varepsilon} E, \qquad E_c = E - E_d \\
+\pi_E &= \eta_e Y - tax\, E_d
+\end{align}
+
+De energiesectorwinst $\pi_E$ gaat naar de huishoudens ($\pi_E/12$ per cohorte);
+dit sluit de goederenmarkt (Walras): $Y = C + I + G$.
+
+\subsection{Aggregatie en overheid}
+
+\begin{align}
+L &= \sum_{j=1}^{9} n_j, \qquad C = \sum_{j=1}^{12} c_j \\
+K &= \sum_{j=1}^{11}\omega_{j,-1} + b_{-1}, \qquad I = K_{+1} - (1-\delta_k)K \\
+G &= (g_y+g_v+g_c)Y, \qquad G_v = g_v Y \\
+pp &= \rho_a (1-\tau_w) W L/9 \\
+z &= \big(\tau_w W L + \tau_k R K + \tau_c C + tax\,E_d - G - 3pp\big)/12
+\end{align}
+
+\subsection{Klimaatmodule}
+
+\begin{align}
+CO2_a &= CO2_{a,-1} + \kappa E_d - \phi_{aq}(1-h_e)\bar{H}\,CO2_{a,-1}
+ - \phi_{au}(CO2_{a,-1}-CO2_{u,-1}) - \delta_a CO2_{a,-1} \\
+CO2_u &= CO2_{u,-1} + \phi_{au}(CO2_{a,-1}-CO2_{u,-1})
+ - \phi_{ul}(CO2_{u,-1}-CO2_{l,-1}) - \delta_u CO2_{u,-1} \\
+CO2_l &= CO2_{l,-1} + \phi_{ul}(CO2_{u,-1}-CO2_{l,-1}) - \delta_l CO2_{l,-1}
+\end{align}
+
+Terrestrische cyclus (vegetatie $C_v$, detritus $C_d$, bodem $C_s$):
+\begin{align}
+C_v &= C_{v,-1} + \phi_{aq}(1-h_e)\bar{H}\,CO2_{a,-1} - \delta_v C_{v,-1}
+ - \phi_{luc} h_e \bar{H} C_{v,-1} + conv_{gv} G_v \\
+C_d &= C_{d,-1} + \delta_v C_{v,-1} - \delta_d C_{d,-1}, \qquad
+C_s = C_{s,-1} + \delta_d C_{d,-1} - \delta_s C_{s,-1}
+\end{align}
+
+Tweeboks-temperatuur en damage (Krusell \& Smith):
+\begin{align}
+T_a &= T_{a,-1} + \eta_T \ln(1+CO2_a/CO2_{pre}) - \lambda_a T_{a,-1}
+ + \lambda_{au}(T_{d,-1}-T_{a,-1}) \\
+T_d &= T_{d,-1} + \lambda_{au}(T_{a,-1}-T_{d,-1}) - \lambda_d T_{d,-1} \\
+D &= 1 - \big(0{,}02 + 0{,}98 e^{-\nu_d (T_a-T_{star})^2}\big)/Z_{ref},
+\qquad Z_{ref} = 0{,}02 + 0{,}98 e^{-\nu_d T_{star}^2}, \qquad A = (1-D)Z
+\end{align}
+
+
+\section{Kalibratiebenadering}
+
+De 44 parameters vallen in vier categorieën, elk met een eigen schattingswijze:
+
+\begin{description}[style=nextline]
+\item[\textbf{Data-gebaseerd.}] Parameters die rechtstreeks op externe data
+ zijn gebaseerd: \texttt{capital\_\hspace{0pt}share} (nationale rekeningen, World Bank basisjaar
+ 2017) en \texttt{kappa} (emissiecoëfficiënt gekalibreerd op circa 10 GtC/jaar
+ steady-state emissies o.b.v. IEA/EIA-energiedata), \texttt{CO2\_\hspace{0pt}pre}
+ (IPCC: circa 280 ppm, omgerekend naar circa 600 GtC).
+\item[\textbf{Literatuurwaarden.}] Parameters overgenomen uit de bronliteratuur:
+ de koolstofcyclusparameters (\texttt{delta\_\hspace{0pt}a}, \texttt{delta\_\hspace{0pt}u}, \texttt{delta\_\hspace{0pt}l},
+ \texttt{phi\_\hspace{0pt}au}, \texttt{phi\_\hspace{0pt}ul}, \texttt{phi\_\hspace{0pt}aq}, \texttt{delta\_\hspace{0pt}v},
+ \texttt{delta\_\hspace{0pt}d}, \texttt{delta\_\hspace{0pt}s}) uit Hector/Hartin et al. (2015), de
+ temperatuur- en damageparameters (\texttt{eta\_\hspace{0pt}T}, \texttt{lambda\_\hspace{0pt}a},
+ \texttt{lambda\_\hspace{0pt}d}, \texttt{lambda\_\hspace{0pt}au}, \texttt{nu\_\hspace{0pt}d}, \texttt{T\_\hspace{0pt}star}) uit
+ DICE/Krusell \& Smith (2022), en de voorkeur- en fiscaalparameters uit de
+ dissertatie van Van Lysebettens (2023) en B. Jansen (2020).
+\item[\textbf{Normalisatie.}] Parameters die de eenheden vastleggen:
+ \texttt{B\_\hspace{0pt}e = 1}, \texttt{H\_\hspace{0pt}bar = 1}, \texttt{Z = 1} en de afgeleide
+ \texttt{Z\_\hspace{0pt}ref}.
+\item[\textbf{Target-kalibratie.}] Parameters die numeriek op een target zijn
+ gekalibreerd: \texttt{nu\_\hspace{0pt}b} via bisectie op netto MPK = 5\,\%, \texttt{phi\_\hspace{0pt}0}
+ op circa 50\,\% dirty energy, en \texttt{conv\_\hspace{0pt}gv}, \texttt{s\_\hspace{0pt}e}, \texttt{h\_\hspace{0pt}e},
+ \texttt{chi}, \texttt{eta\_\hspace{0pt}e} als illustratieve kalibratiekeuzes.
+\end{description}
+
+\textbf{Belangrijke nuance.} Er is geen volledige schattings- of
+kalibratie-output die aantoont dat alle parameters tegelijk op Belgische
+macrodata zijn geschat. Het model is daarom \emph{illustratief gekalibreerd}
+in plaats van empirisch geschat. Per parameter wordt in sectie 4 exact vermeld
+welke van deze vier categorieën van toepassing is.
+
+
+\section{Parameterdocumentatie en robuustheidchecks}
+
+Per parameter wordt in de tabellen van deze sectie aangegeven: de basiswaarde,
+hoe hij is geschat en op basis van welke data of literatuur, hoe hij in het
+model wordt gebruikt, en de uitkomst van de robuustheidcheck. De robuustheidcheck
+variëert de parameter binnen een bandbreedte (tussen haakjes achter de
+parameternaam) en noteert het effect op de kernuitkomsten $R$, $K/Y$ en $T_a$
+van de herberekende steady state. De classificatie
+(\textcolor{green!45!black}{zeer robuust} of \textcolor{green!45!black}{robuust},
+\textcolor{orange!85!black}{matig gevoelig},
+\textcolor{red!70!black}{gevoelig}) volgt uit de maximale procentuele afwijking
+van de kernuitkomsten $R$, $K/Y$, $Y$, $T_a$ en $D$.
+
+De robuustheidchecks zijn \emph{steady-state} checks: er wordt geen
+overgangsdynamiek herberekend. Alle 87 runs convergeerden met een
+\texttt{fsolve}-residu kleiner dan $10^{-8}$.
+
+\subsection{Categorie A: Voorkeuren, demografie en pensioenen}
+\begin{longtable}{p{2.6cm}p{1.2cm}p{4.8cm}p{4.0cm}p{2.9cm}}
+\caption{Parameterdocumentatie en robuustheid: Voorkeuren, demografie en pensioenen} \\
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endfirsthead
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$\beta$\newline\texttt{beta} [0,900\,\textendash\,0,990] & 0,950 & Standaard jaarlijkse discountfactor voor DSGE-modellen (0,95-0,99); niet geschat op Belgische data. & Discontering van toekomstige nuttigheid in de levensloop-nut en in alle Euler-vergelijkingen (j=1..11). & R 0,109\,\textendash\,0,165; K/Y 1,997\,\textendash\,3,017; T$_a$ 1,62\,\textendash\,2,04; \textcolor{red!70!black}{gevoelig} \\
+$\chi$\newline\texttt{chi} [1,00\,\textendash\,3,00] & 2,00 & Gekalibreerd op de relatie tussen vrije tijd en arbeid; overgenomen uit Van Lysebettens (2023), eq. 13 (gamma\_\hspace{0pt}j). & Gewichtsfactor van vrije tijd in het nut; bepaalt de arbeidsofferte-voorwaarde van werkenden (j=1..9). & R 0,129\,\textendash\,0,131; K/Y 2,527\,\textendash\,2,551; T$_a$ 1,52\,\textendash\,2,37; \textcolor{red!70!black}{gevoelig} \\
+$\theta$\newline\texttt{theta} [1,00\,\textendash\,3,00] & 2,00 & Keer van de intertemporele elasticiteit van substitutie in vrije tijd (CRRA); Van Lysebettens (2023), eq. 13. & Kromming van het nut van vrije tijd, (1-n)\^{}(1-theta)/\hspace{0pt}(1-theta), in de arbeidsofferte-voorwaarde. & R 0,130\,\textendash\,0,131; K/Y 2,524\,\textendash\,2,544; T$_a$ 1,65\,\textendash\,2,13; \textcolor{red!70!black}{gevoelig} \\
+$\nu_{veg}$\newline\texttt{nu\_\hspace{0pt}veg} [0,000\,\textendash\,0,300] & 0,100 & Relatief gewicht van vegetatie in het nut; Van Lysebettens (2023), eq. 13. Kalibratiekeuze, geen schattingsoutput. & Term nu\_\hspace{0pt}veg*\hspace{0pt}ln(C\_\hspace{0pt}v) in het nut: fysieke proxy voor milieuwelvaart (verandert geen optimale keuze, wel het welzijn). & geen effect op de steady state (tax $=0$) \\
+$\nu_b$\newline\texttt{nu\_\hspace{0pt}b} [2,00\,\textendash\,5,00] & 3,70 & Gekalibreerd via bisectie op het target netto MPK = 5\% (neoklassieke rente R - delta\_\hspace{0pt}k = 0,05); geen externe data. De volledige kalibratiecurve wordt apart getoond. & Erfenisgewicht: erfenis-FOC b = nu\_\hspace{0pt}b*\hspace{0pt}(1+tau\_\hspace{0pt}c)*\hspace{0pt}c\_\hspace{0pt}12 en aangepaste Euler-vergelijking voor j=11. & R 0,115\,\textendash\,0,160; K/Y 2,058\,\textendash\,2,869; T$_a$ 1,69\,\textendash\,1,95; \textcolor{red!70!black}{gevoelig} \\
+$\rho_a$\newline\texttt{rho\_\hspace{0pt}a} [0,300\,\textendash\,0,700] & 0,500 & Netto pensioenvervangingspercentage; wage-geindexeerde vereenvoudiging van eq. 16 van de dissertatie (Van Lysebettens, 2023). & PAYG-pensioen pp = rho\_\hspace{0pt}a*\hspace{0pt}(1-tau\_\hspace{0pt}w)*\hspace{0pt}W*\hspace{0pt}L/\hspace{0pt}9 per gepensioneerde cohorte (j=10..12). & R 0,127\,\textendash\,0,133; K/Y 2,481\,\textendash\,2,597; T$_a$ 1,83\,\textendash\,1,86; \textcolor{green!45!black}{robuust} \\
+\end{longtable}
+\subsection{Categorie B: Productie, kapitaal en energie}
+\begin{longtable}{p{2.6cm}p{1.2cm}p{4.8cm}p{4.0cm}p{2.9cm}}
+\caption{Parameterdocumentatie en robuustheid: Productie, kapitaal en energie} \\
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endfirsthead
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$\alpha$\newline\texttt{capital\_\hspace{0pt}share} [0,250\,\textendash\,0,400] & 0,330 & Kapitaalaandeel uit nationale rekeningen (basisjaar 2017, World Bank Development Indicators); consistent met Jansen (2020) en Kotlikoff et al. (2019). & Exponent van kapitaal in de finale productiefunctie Y = A*\hspace{0pt}K\^{}alpha*\hspace{0pt}L\^{}(1-alpha-eta\_\hspace{0pt}e)*\hspace{0pt}E\^{}eta\_\hspace{0pt}e; bepaalt R = alpha*\hspace{0pt}Y/\hspace{0pt}K. & R 0,112\,\textendash\,0,145; K/Y 2,235\,\textendash\,2,765; T$_a$ 1,77\,\textendash\,1,90; \textcolor{orange!85!black}{matig gevoelig} \\
+$\eta_e$\newline\texttt{eta\_\hspace{0pt}e} [0,020\,\textendash\,0,100] & 0,050 & Energie-aandeel in de finale productie; gekalibreerd (standaardwaarde 0,05 in de literatuur). & Exponent van energie E in de productiefunctie; ook in de loonvergelijking W = (1-alpha-eta\_\hspace{0pt}e)*\hspace{0pt}Y/\hspace{0pt}L. & R 0,130\,\textendash\,0,131; K/Y 2,527\,\textendash\,2,545; T$_a$ 1,70\,\textendash\,1,93; \textcolor{orange!85!black}{matig gevoelig} \\
+$\delta_k$\newline\texttt{delta\_\hspace{0pt}k} [0,050\,\textendash\,0,100] & 0,080 & Kapitaaldepreciatie van 8\% per jaar; standaardkalibratie in macro-modellen. & Bruto rendement gross = (1-delta\_\hspace{0pt}k) + R*\hspace{0pt}(1-tau\_\hspace{0pt}k); kapitaalaccumulatie I = K(+1) - (1-delta\_\hspace{0pt}k)*\hspace{0pt}K; netto MPK = R - delta\_\hspace{0pt}k. & R 0,109\,\textendash\,0,144; K/Y 2,284\,\textendash\,3,019; T$_a$ 1,80\,\textendash\,1,91; \textcolor{orange!85!black}{matig gevoelig} \\
+$B_e$\newline\texttt{B\_\hspace{0pt}e} [0,500\,\textendash\,2,00] & 1,00 & Technologieparameter van de energiesector; genormaliseerd op 1 (geen aparte datakoppeling). & Schaalfactor in de energieproductiefunctie E. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,05\,\textendash\,2,92; \textcolor{red!70!black}{gevoelig} \\
+$\theta_e$\newline\texttt{energy\_\hspace{0pt}capital\_\hspace{0pt}share} [0,250\,\textendash\,0,400] & 0,330 & Kapitaalaandeel in energieproductie; gelijk gesteld aan het kapitaalaandeel van de finale sector (Jansen, 2020). & Exponent van (s\_\hspace{0pt}e*\hspace{0pt}K) in de energieproductiefunctie. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,74\,\textendash\,1,94; \textcolor{orange!85!black}{matig gevoelig} \\
+$s_e$\newline\texttt{s\_\hspace{0pt}e} [0,050\,\textendash\,0,200] & 0,100 & Aandeel van kapitaal en arbeid dat naar de energiesector gaat; gekalibreerd. & Factor-toewijzing (s\_\hspace{0pt}e*\hspace{0pt}K, s\_\hspace{0pt}e*\hspace{0pt}L) in de energieproductiefunctie. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,05\,\textendash\,2,92; \textcolor{red!70!black}{gevoelig} \\
+$\varepsilon$\newline\texttt{elasticity\_\hspace{0pt}e} [1,00\,\textendash\,3,00] & 2,00 & Elasticiteit van clean/\hspace{0pt}dirty substitutie; waarde lambda = 2 uit Jansen (2020). & Clean/\hspace{0pt}dirty split: E\_\hspace{0pt}d = phi\_\hspace{0pt}0*\hspace{0pt}(1+tax)\^{}(-elasticity\_\hspace{0pt}e)*\hspace{0pt}E; bepaalt de reactie van emissies op de koolstofbelasting. & geen effect op de steady state (tax $=0$) \\
+$\phi_0$\newline\texttt{phi\_\hspace{0pt}0} [0,300\,\textendash\,0,700] & 0,500 & Basisaandeel dirty energy bij tax = 0; gekalibreerd op circa 50\% dirty energy in de energiesector. & Niveauparameter van het dirty-aandeel in de clean/\hspace{0pt}dirty split. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,24\,\textendash\,2,32; \textcolor{red!70!black}{gevoelig} \\
+\texttt{land\_\hspace{0pt}elast}\newline\texttt{land\_\hspace{0pt}elast} [0,050\,\textendash\,0,200] & 0,100 & Elasticiteit van energieproductie ten opzichte van land; Van Lysebettens (2023), par. 3.3.2.3 (eq. 7). & Exponent van (h\_\hspace{0pt}e*\hspace{0pt}H\_\hspace{0pt}bar) in de energieproductiefunctie. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,63\,\textendash\,1,96; \textcolor{red!70!black}{gevoelig} \\
+$h_e$\newline\texttt{h\_\hspace{0pt}e} [0,100\,\textendash\,0,300] & 0,200 & Aandeel van de vaste landvoorraad dat naar energieproductie gaat; gekalibreerd op competitie met ecologisch landgebruik. & Landallocatie: bepaalt in E en in de terrestrische koolstofcyclus via (1-h\_\hspace{0pt}e)*\hspace{0pt}H\_\hspace{0pt}bar CO2-opname en LUC-verlies. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,66\,\textendash\,2,00; \textcolor{orange!85!black}{matig gevoelig} \\
+$H_{bar}$\newline\texttt{H\_\hspace{0pt}bar} [0,800\,\textendash\,1,20] & 1,00 & Totale landvoorraad; genormaliseerd op 1 (vaste voorraad, dissertatie par. 3.3.2.4). & Schaal van het land in de energieproductie en de terrestrische koolstofcyclus. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,73\,\textendash\,1,98; \textcolor{orange!85!black}{matig gevoelig} \\
+\end{longtable}
+\subsection{Categorie C: Overheid en belastingen}
+\begin{longtable}{p{2.6cm}p{1.2cm}p{4.8cm}p{4.0cm}p{2.9cm}}
+\caption{Parameterdocumentatie en robuustheid: Overheid en belastingen} \\
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endfirsthead
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$\tau_w$\newline\texttt{tau\_\hspace{0pt}w} [0,150\,\textendash\,0,300] & 0,200 & Belasting op arbeidsinkomen; overgenomen uit Van Lysebettens (2023), eq. 14. & Netto loon (1-tau\_\hspace{0pt}w)*\hspace{0pt}W in begrotingen en arbeidsofferte; ook in het PAYG-pensioen en de overheidsbegroting z. & R 0,130\,\textendash\,0,131; K/Y 2,521\,\textendash\,2,547; T$_a$ 1,73\,\textendash\,1,90; \textcolor{orange!85!black}{matig gevoelig} \\
+$\tau_k$\newline\texttt{tau\_\hspace{0pt}k} [0,050\,\textendash\,0,150] & 0,100 & Belasting op kapitaalinkomen; Van Lysebettens (2023), eq. 14. & Nettorendement op spaargeld: gross = (1-delta\_\hspace{0pt}k) + R*\hspace{0pt}(1-tau\_\hspace{0pt}k); bijdrage aan de overheidsbegroting. & R 0,127\,\textendash\,0,134; K/Y 2,469\,\textendash\,2,605; T$_a$ 1,82\,\textendash\,1,87; \textcolor{green!45!black}{robuust} \\
+$\tau_c$\newline\texttt{tau\_\hspace{0pt}c} [0,000\,\textendash\,0,100] & 0,050 & Belasting op consumptie; Van Lysebettens (2023), eq. 14. & Consumptieprijs (1+tau\_\hspace{0pt}c)*\hspace{0pt}c in alle begrotingen; wig in Euler-vergelijkingen en in de erfenis-FOC b = nu\_\hspace{0pt}b*\hspace{0pt}(1+tau\_\hspace{0pt}c)*\hspace{0pt}c\_\hspace{0pt}12. & R 0,128\,\textendash\,0,132; K/Y 2,494\,\textendash\,2,581; T$_a$ 1,82\,\textendash\,1,87; \textcolor{green!45!black}{robuust} \\
+$g_y$\newline\texttt{g\_\hspace{0pt}y} [0,010\,\textendash\,0,030] & 0,020 & Aandeel van de output dat de overheid investeert in clean technology; Van Lysebettens (2023), eq. 19-20. & Bestanddeel van de overheidsinvesteringen G = (g\_\hspace{0pt}y+g\_\hspace{0pt}v+g\_\hspace{0pt}c)*\hspace{0pt}Y. & R 0,129\,\textendash\,0,131; K/Y 2,524\,\textendash\,2,552; T$_a$ 1,84\,\textendash\,1,85; \textcolor{green!45!black}{robuust} \\
+$g_v$\newline\texttt{g\_\hspace{0pt}v} [0,000\,\textendash\,0,030] & 0,010 & Aandeel van de output voor vegetatie-investering (regrowth); Van Lysebettens (2023), par. 6.3. & G\_\hspace{0pt}v = g\_\hspace{0pt}v*\hspace{0pt}Y; wordt via conv\_\hspace{0pt}gv omgerekend naar koolstofvoorraad C\_\hspace{0pt}v in de terrestrische cyclus. & R 0,129\,\textendash\,0,131; K/Y 2,511\,\textendash\,2,552; T$_a$ 1,84\,\textendash\,1,86; \textcolor{green!45!black}{robuust} \\
+$g_c$\newline\texttt{g\_\hspace{0pt}c} [0,050\,\textendash\,0,150] & 0,100 & Aandeel van de output voor overheidconsumptie; Van Lysebettens (2023), eq. 19. & Bestanddeel van de totale overheidsuitgaven G in de goederenmarkt Y = C + I + G. & R 0,127\,\textendash\,0,134; K/Y 2,469\,\textendash\,2,605; T$_a$ 1,81\,\textendash\,1,88; \textcolor{green!45!black}{robuust} \\
+\end{longtable}
+\subsection{Categorie D: Koolstofcyclus en landgebruik}
+\begin{longtable}{p{2.6cm}p{1.2cm}p{4.8cm}p{4.0cm}p{2.9cm}}
+\caption{Parameterdocumentatie en robuustheid: Koolstofcyclus en landgebruik} \\
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endfirsthead
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$\kappa$\newline\texttt{kappa} [100\,\textendash\,200] & 150 & Emissiecoëfficiënt (GtC per eenheid dirty energy); gekalibreerd op circa 10 GtC/\hspace{0pt}jaar steady-state emissies o.b.v. IEA/\hspace{0pt}EIA-energiedata. & Emissiestroom kappa*\hspace{0pt}E\_\hspace{0pt}d die de atmosferische koolstofbox CO2\_\hspace{0pt}a voedt. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,35\,\textendash\,2,25; \textcolor{red!70!black}{gevoelig} \\
+$\delta_a$\newline\texttt{delta\_\hspace{0pt}a} [0,010\,\textendash\,0,030] & 0,020 & Afnamecoëfficiënt atmosferische CO2; Hector /\hspace{0pt} Hartin et al. (2015). & Afname van CO2\_\hspace{0pt}a in de atmosferische koolstofbalans. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,67\,\textendash\,2,06; \textcolor{red!70!black}{gevoelig} \\
+$\delta_u$\newline\texttt{delta\_\hspace{0pt}u} [0,005\,\textendash\,0,020] & 0,010 & Afnamecoëfficiënt CO2 in de upper ocean; Hector /\hspace{0pt} Hartin et al. (2015). & Afname van CO2\_\hspace{0pt}u in de upper-oceanbox. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,74\,\textendash\,1,92; \textcolor{orange!85!black}{matig gevoelig} \\
+$\delta_l$\newline\texttt{delta\_\hspace{0pt}l} [0,001\,\textendash\,0,002] & 0,001 & Afnamecoëfficiënt CO2 in de lower ocean; Hector /\hspace{0pt} Hartin et al. (2015). & Afname van CO2\_\hspace{0pt}l in de lower-oceanbox. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,83\,\textendash\,1,85; \textcolor{green!45!black}{robuust} \\
+$\phi_{au}$\newline\texttt{phi\_\hspace{0pt}au} [0,020\,\textendash\,0,080] & 0,050 & Uitwisselingscoëfficiënt atmosfeer-upper ocean; Hector /\hspace{0pt} Hartin et al. (2015). & CO2-uitwisseling tussen CO2\_\hspace{0pt}a en CO2\_\hspace{0pt}u. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,83\,\textendash\,1,88; \textcolor{green!45!black}{robuust} \\
+$\phi_{ul}$\newline\texttt{phi\_\hspace{0pt}ul} [0,010\,\textendash\,0,030] & 0,020 & Uitwisselingscoëfficiënt upper-lower ocean; Hector /\hspace{0pt} Hartin et al. (2015). & CO2-uitwisseling tussen CO2\_\hspace{0pt}u en CO2\_\hspace{0pt}l. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,84\,\textendash\,1,85; \textcolor{green!45!black}{zeer robuust} \\
+$\phi_{aq}$\newline\texttt{phi\_\hspace{0pt}aq} [0,020\,\textendash\,0,080] & 0,050 & CO2-opname door vegetatie per eenheid atmosferische CO2; Hector terrestrische cyclus /\hspace{0pt} Hartin et al. (2015). & Opnamestroom van CO2\_\hspace{0pt}a naar vegetatievoorraad C\_\hspace{0pt}v (maal (1-h\_\hspace{0pt}e)*\hspace{0pt}H\_\hspace{0pt}bar). & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,47\,\textendash\,2,46; \textcolor{red!70!black}{gevoelig} \\
+$\delta_v$\newline\texttt{delta\_\hspace{0pt}v} [0,020\,\textendash\,0,080] & 0,050 & Afbraakcoëfficiënt van vegetatie-koolstof; Hector terrestrische cyclus. & Afname van C\_\hspace{0pt}v; stroom naar detritus C\_\hspace{0pt}d. & geen effect op de steady state (tax $=0$) \\
+$\delta_d$\newline\texttt{delta\_\hspace{0pt}d} [0,010\,\textendash\,0,030] & 0,020 & Afbraakcoëfficiënt van detritus; Hector terrestrische cyclus. & Afname van C\_\hspace{0pt}d; stroom naar bodem C\_\hspace{0pt}s. & geen effect op de steady state (tax $=0$) \\
+$\delta_s$\newline\texttt{delta\_\hspace{0pt}s} [0,002\,\textendash\,0,010] & 0,005 & Afbraakcoëfficiënt van bodemkoolstof; Hector terrestrische cyclus. & Afname van de langetermijn-bodemvoorraad C\_\hspace{0pt}s. & geen effect op de steady state (tax $=0$) \\
+$\phi_{luc}$\newline\texttt{phi\_\hspace{0pt}luc} [0,010\,\textendash\,0,030] & 0,020 & Landgebruikswijziging (LUC) vanuit energy-land; Van Lysebettens (2023), par. 3.2.2. & Verlies van vegetatie-koolstof C\_\hspace{0pt}v door landgebruik voor energie (maal h\_\hspace{0pt}e*\hspace{0pt}H\_\hspace{0pt}bar). & geen effect op de steady state (tax $=0$) \\
+\texttt{conv\_\hspace{0pt}gv}\newline\texttt{conv\_\hspace{0pt}gv} [5,00\,\textendash\,20,0] & 10,0 & Omrekening van vegetatie-investering naar koolstofvoorraad; gekalibreerd. & Stroom conv\_\hspace{0pt}gv*\hspace{0pt}G\_\hspace{0pt}v van overheidsinvestering naar vegetatie-koolstof C\_\hspace{0pt}v. & geen effect op de steady state (tax $=0$) \\
+$CO2_{pre}$\newline\texttt{CO2\_\hspace{0pt}pre} [550\,\textendash\,650] & 600 & Pre-industriële CO2-concentratie (GtC); IPCC-waarde circa 280 ppm, omgerekend naar circa 600 GtC. & Referentieniveau in de radiative forcing eta\_\hspace{0pt}T*\hspace{0pt}ln(1+CO2\_\hspace{0pt}a/\hspace{0pt}CO2\_\hspace{0pt}pre). & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,74\,\textendash\,1,96; \textcolor{orange!85!black}{matig gevoelig} \\
+\end{longtable}
+\subsection{Categorie E: Temperatuur, damage en TFP}
+\begin{longtable}{p{2.6cm}p{1.2cm}p{4.8cm}p{4.0cm}p{2.9cm}}
+\caption{Parameterdocumentatie en robuustheid: Temperatuur, damage en TFP} \\
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endfirsthead
+\toprule \textbf{Parameter} & \textbf{Basis} & \textbf{Schatting \& data} & \textbf{Modelgebruik} & \textbf{Robuustheid (band $->$ effect)} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$\eta_T$\newline\texttt{eta\_\hspace{0pt}T} [0,300\,\textendash\,0,700] & 0,500 & Radiative-forcingcoëfficiënt; DICE /\hspace{0pt} Hector-inspiratie. & Forcing term eta\_\hspace{0pt}T*\hspace{0pt}ln(1+CO2\_\hspace{0pt}a/\hspace{0pt}CO2\_\hspace{0pt}pre) in de atmosferische temperatuurvergelijking. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,15\,\textendash\,2,45; \textcolor{red!70!black}{gevoelig} \\
+$\lambda_a$\newline\texttt{lambda\_\hspace{0pt}a} [0,050\,\textendash\,0,150] & 0,100 & Afnamecoëfficiënt van de atmosferische temperatuur; DICE-geïnspireerd. & Afname van T\_\hspace{0pt}a in het tweeboks-temperatuursmodel. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,31\,\textendash\,3,04; \textcolor{red!70!black}{gevoelig} \\
+$\lambda_d$\newline\texttt{lambda\_\hspace{0pt}d} [0,005\,\textendash\,0,020] & 0,010 & Afnamecoëfficiënt van de diepzee-temperatuur; DICE-geïnspireerd. & Afname van T\_\hspace{0pt}d in het tweeboks-temperatuursmodel. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,76\,\textendash\,1,90; \textcolor{orange!85!black}{matig gevoelig} \\
+$\lambda_{au}$\newline\texttt{lambda\_\hspace{0pt}au} [0,020\,\textendash\,0,080] & 0,050 & Warmte-uitwisseling tussen atmosfeer en diepzee; DICE-geïnspireerd. & Koppelingsterm lambda\_\hspace{0pt}au*\hspace{0pt}(T\_\hspace{0pt}d - T\_\hspace{0pt}a) tussen de twee temperatuursboxen. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,84\,\textendash\,1,87; \textcolor{green!45!black}{robuust} \\
+$\nu_d$\newline\texttt{nu\_\hspace{0pt}d} [0,020\,\textendash\,0,100] & 0,050 & Damageparameter van de Krusell-Smith functie (eq. 11); Krusell \& Smith (2022). & Sterkte van de klimaatschade: D = 1 - (0,02 + 0,98*\hspace{0pt}exp(-nu\_\hspace{0pt}d*\hspace{0pt}(T\_\hspace{0pt}a-T\_\hspace{0pt}star)\^{}2))/\hspace{0pt}Z\_\hspace{0pt}ref; verlaagt TFP via A = (1-D)*\hspace{0pt}Z. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,75\,\textendash\,1,92; \textcolor{red!70!black}{gevoelig} \\
+$T_{star}$\newline\texttt{T\_\hspace{0pt}star} [-0,500\,\textendash\,0,500] & 0,000 & Optimale temperatuuranomalie (referentiejaar 1900); kalibratiekeuze volgens Krusell \& Smith (2022). & Referentietemperatuur in de damagefunctie en in de afleiding van Z\_\hspace{0pt}ref. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,79\,\textendash\,1,91; \textcolor{red!70!black}{gevoelig} \\
+$Z_{ref}$\newline\texttt{Z\_\hspace{0pt}ref} & 1,00 & Afgeleid: Z bij de referentietemperatuur, Z\_\hspace{0pt}ref = 0,02 + 0,98*\hspace{0pt}exp(-nu\_\hspace{0pt}d*\hspace{0pt}T\_\hspace{0pt}star\^{}2) (eq. 12). Geen aparte schatting; wordt bij elke wijziging van nu\_\hspace{0pt}d en T\_\hspace{0pt}star herberekend. & Normalisatie van de damagefunctie zodat D = 0 bij de referentietemperatuur. & afgeleid; robuustheid via $\nu_d$ en $T_{star}$ \\
+$Z$\newline\texttt{Z} [0,900\,\textendash\,1,10] & 1,00 & Exogene TFP-trend; genormaliseerd op 1. & Schaal van de totale factorproductiviteit na klimaatschade: A = (1-D)*\hspace{0pt}Z. & R 0,130\,\textendash\,0,130; K/Y 2,538\,\textendash\,2,538; T$_a$ 1,77\,\textendash\,1,91; \textcolor{orange!85!black}{matig gevoelig} \\
+\end{longtable}
+
+\section{Samenvatting van de robuustheidsanalyse}
+
+\subsection{Methodiek}
+
+Voor iedere parameter met een bandbreedte worden twee steady states herberekend
+(lage en hoge waarde) met dezelfde \texttt{fsolve}-solver als het model
+(58 vergelijkingen, max. 6 restarts, toleranties $10^{-12}$). Bij
+\texttt{nu\_\hspace{0pt}d} en \texttt{T\_\hspace{0pt}star} wordt de afgeleide \texttt{Z\_\hspace{0pt}ref} mee
+herberekend. Per run worden $R$, netto MPK, $K/Y$, $Y$, $C$, $K$, $L$, $W$, $b$,
+$CO2_a$, $T_a$, $D$, $A$ en $pp$ genoteerd. De bandbreedtes weerspiegelen de
+schattingsonzekerheid of de literatuurbandbreedte van iedere parameter.
+
+\subsection{Baseline steady state}
+
+\begin{table}[htbp]\centering
+\caption{Baseline steady state (tax $=0$, $\nu_b = 3{,}70$)}
+\begin{tabular}{lr}
+\toprule
+\textbf{Variabele} & \textbf{Waarde} \\
+\midrule
+Y (output) & 2,42 \\
+K (kapitaal) & 6,15 \\
+K/Y & 2,54 \\
+R (rente, bruto) & 0,130 \\
+Netto MPK (R $-\delta_k$) & 0,050 \\
+C (consumptie) & 1,62 \\
+b (erfenis) & 0,481 \\
+CO2$_a$ & 294,8 \\
+T$_a$ (temperaturaanomalie) & 1,84 \\
+D (klimaatschade) & 15,3\,\% \\
+pp (pensioen) & 0,067 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Kalibratie van het erfenismotief}
+
+De parameter $\nu_b$ is gekalibreerd via bisectie op een neoklassieke netto MPK
+van 5\,\% ($R - \delta_k = 0{,}05$). De volledige curve:
+
+\begin{table}[htbp]\centering
+\caption{Kalibratiecurve van het erfenisgewicht $\nu_b$ (steady state, tax $=0$)}
+\begin{tabular}{lrrr}
+\toprule
+$\nu_b$ & $R$ (bruto) & Netto MPK & $K/Y$ \\
+\midrule
+0,00 & 0,245 & 0,165 & 1,35 \\
+2,00 & 0,160 & 0,080 & 2,06 \\
+3,70 (gekalibreerd) & 0,130 & 0,050 & 2,54 \\
+5,00 & 0,115 & 0,035 & 2,87 \\
+10,00 & 0,084 & 0,004 & 3,95 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Zonder erfenismotief ($\nu_b = 0$) heeft het OLG-model een structureel hoge
+rente ($R \approx 0{,}245$, $K/Y \approx 1{,}35$), omdat de steady-state rente
+wordt bepaald door levenscyclusbesparingen en PAYG-pensioenen in plaats van
+door $\beta$ alleen. Het erfenismotief lost dit op.
+
+\subsection{Meest gevoelige parameters}
+
+\begin{table}[htbp]\centering
+\caption{Tien meest gevoelige parameters (maximale procentuele afwijking van de kernuitkomsten R, K/Y, Y, T$_a$ en D bij perturbatie)}
+\begin{tabular}{lrl}
+\toprule
+\textbf{Parameter} & \textbf{Band} & \textbf{Max. afwijking} \\
+\midrule
+$\lambda_a$ & 0,050\,\textendash\,0,150 & 136,5\,\% \\
+$B_e$ & 0,500\,\textendash\,2,00 & 121,7\,\% \\
+$s_e$ & 0,050\,\textendash\,0,200 & 121,7\,\% \\
+$\nu_d$ & 0,020\,\textendash\,0,100 & 68,0\,\% \\
+$\phi_{aq}$ & 0,020\,\textendash\,0,080 & 67,4\,\% \\
+$\eta_T$ & 0,300\,\textendash\,0,700 & 65,7\,\% \\
+$\chi$ & 1,00\,\textendash\,3,00 & 56,8\,\% \\
+$\phi_0$ & 0,300\,\textendash\,0,700 & 52,6\,\% \\
+$T_{star}$ & -0,500\,\textendash\,0,500 & 47,0\,\% \\
+$\kappa$ & 100\,\textendash\,200 & 44,1\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Conclusies}
+
+\begin{itemize}
+\item \textbf{De rente wordt gedomineerd door het huishoudblok.} $R$ varieert
+ sterk met $\beta$ (0,109--0,165), $\nu_b$ (0,115--0,160), $\alpha$
+ (0,112--0,145) en $\delta_k$ (0,109--0,144), maar met de belastingen
+ $\tau_w$, $\tau_k$ en $\tau_c$ slechts met minder dan 1\,\%.
+\item \textbf{Klimaat- en energieparameters sturen de klimaatschade, niet de
+ rente.} Parameters zoals $\kappa$, $\phi_0$, $B_e$, $s_e$, $\eta_T$ en
+ $\lambda_a$ laten $R$ onveranderd in de steady state, maar verplaatsen $CO2_a$,
+ $T_a$ en de damage $D$ sterk: $T_a$ varieert van 1,15\,$^\circ$C
+ ($\eta_T = 0{,}3$) tot 3,04\,$^\circ$C ($\lambda_a = 0{,}05$).
+\item \textbf{Twee parameters zijn onbelangrijk bij tax = 0.} $\nu_{veg}$ komt
+ alleen in het nut voor ($C_v$ is exogeen voor huishoudens) en
+ $\varepsilon$ alleen via $(1+tax)^{-\varepsilon} = 1$ bij $tax = 0$. Ze zijn
+ daarom alleen relevant voor simulaties mét koolstofbelasting en voor het
+ welzijn, niet voor de steady state.
+\item \textbf{Praktisch equivalente parameters.} $B_e$ en $s_e$ hebben in de
+ steady state identieke effecten omdat de energieproductie evenredig is aan
+ $B_e \cdot s_e$. Evenzo leveren $g_y$ en $g_v$ identieke geaggregeerde
+ uitkomsten omdat alleen de som $(g_y+g_v+g_c)$ in de goederenmarkt en de
+ begroting voorkomt; het vegetatie-aandeel $G_v$ (en dus $C_v$) verschilt echter
+ wél.
+\item \textbf{Numerieke robuustheid.} Alle 87 perturbatieruns convergeerden;
+er zijn geen convergentiedefecten bij de gekozen bandbreedtes.
+\end{itemize}
+
+
+\section{Beperkingen en toekomstig werk}
+
+\textbf{Beperkingen van v3:}
+\begin{itemize}
+\item Vereenvoudigd PAYG-pensioen: wage-geindexeerd i.p.v. de volledige
+ lag-gebaseerde formule (eq. 16 van de dissertatie).
+\item Reduce-vorm energiesector: de clean/dirty split is exogeen via de
+ elasticiteit; de vier bronnen (clean, oil, gas, coal) en eindige reserves met
+ extractiekosten ontbreken.
+\item Exogeen landaandeel: endogene landallocatie ontbreekt.
+\item Eén regio: geen 18-regio/biomen-structuur zoals Kotlikoff et al. (2021).
+\item Geen directe Hector-koppeling: de klimaatmodule is Hector-geïnspireerd
+ maar niet gekoppeld aan de Hector C++-code.
+\item De robuustheidchecks in dit rapport zijn steady-state checks; de
+ overgangsdynamiek na een koolstofbelasting is niet per parameter getest.
+\end{itemize}
+
+\textbf{Geplande verbeteringen voor v4:}
+\begin{itemize}
+\item Volledige lag-gebaseerde PAYG-pensioenen (eq. 16).
+\item Vier energybronnen met eindige reserves en extractiekosten.
+\item Endogene landallocatie tussen energie en ecologie.
+\item 18 regio's/biomen zoals Kotlikoff et al. (2021).
+\item Directe Hector-koppeling via Python/R-interface (bijlage A van de dissertatie).
+\item Welfare-analyse per generatie (zoals Kotlikoff et al.).
+\end{itemize}
+
+
+\section{Bronnen}
+
+\begin{itemize}
+\item Van Lysebettens (2023), Masterdissertatie, Universiteit Gent --- OLG-huishoudens,
+ PAYG-pensioenen, belastingen, terrestrische koolstofcyclus en Krusell-Smith damage
+ (directe basis van v3).
+\item B. Jansen (2020), Masterdissertatie, Universiteit Gent --- clean/dirty
+ intermediaire goederen en Dynare-implementatie.
+\item Kotlikoff et al. (2019, 2021) --- OLG-koppeling economie-klimaat en
+ clean/dirty energiestructuur.
+\item Hector / Hartin et al. (2015), \url{https://jgcri.github.io/hector/} ---
+ koolstofcyclus en landpools.
+\item Krusell \& Smith (2022) --- damagefunctie.
+\item IPCC --- pre-industriële CO2-concentratie; IEA/EIA --- energiedata voor de
+ emissiecoëfficiënt; World Bank Development Indicators --- nationale rekeningen.
+\item Dynare, \url{https://www.dynare.org/}.
+\end{itemize}
+
+Interne bestanden: \texttt{model/\hspace{0pt}hecdynmas.mod},
+\texttt{model/\hspace{0pt}hecdynmas\_\hspace{0pt}steadystate.m}, \texttt{data/\hspace{0pt}belgium\_\hspace{0pt}calibration.csv},
+\texttt{docs/\hspace{0pt}model\_\hspace{0pt}description.md} en de webapp-bestanden.
+
+
+\appendix
+\section{Simulatiecommando's}
+
+Dynare-modelcontrole vanuit de model-directory:
+\begin{verbatim}
+cd model
+octave --no-gui --eval "dynare('hecdynmas.mod')"
+\end{verbatim}
+
+Lokale webapp vanuit de repository-root:
+\begin{verbatim}
+python web/server.py
+\end{verbatim}
+
+De webapp bindt alleen aan 127.0.0.1 en is dus een lokale tool, geen publieke dienst.
+
+\vfill
+\end{document}
