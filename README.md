@@ -72,8 +72,13 @@ HecDynMas/
 │   └── run_simulation.py       # Voorbeeld simulatie script
 ├── data/
 │   └── belgium_calibration.csv # Belgische kalibratieparameters
-└── docs/
-    └── model_description.md    # Gedetailleerde modeldocumentatie
+├── docs/
+│   └── model_description.md    # Gedetailleerde modeldocumentatie
+└── web/
+    ├── index.html              # Interactieve webvisualisatie
+    ├── app.js                  # Parameterbesturing en grafieken
+    ├── styles.css              # Styling
+    └── server.py               # Loopback-server voor Dynare-simulaties
 ```
 
 ## Kalibratie
@@ -89,6 +94,16 @@ Het model is gekalibreerd op Belgische data (1995–2007), analoog aan Jansen (2
 | pi2 (damage parameter) | 0.00236 | Nordhaus DICE-2016R |
 
 Zie `data/belgium_calibration.csv` voor de volledige parameterlijst.
+
+## Interactieve webvisualisatie
+
+De webapp visualiseert de perfect-foresight simulatie en laat toe parameters dynamisch aan te passen. De backend draait Dynare lokaal via Octave en bindt alleen aan `127.0.0.1`.
+
+```bash
+python web/server.py
+```
+
+Open daarna [de webapp in je browser](http://127.0.0.1:8000). Voor de webapp zijn Python 3, Octave en Dynare vereist.
 
 ## Status
 

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HecDynMas simulatie</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>HecDynMas simulatie</h1>
+    <p>Wijzig de parameters en zie hoe de perfect-foresight simulatie verandert.</p>
+  </header>
+  <main>
+    <aside>
+      <h2>Parameters</h2>
+      <div id="controls"></div>
+      <button id="reset" type="button">Herstel standaardwaarden</button>
+    </aside>
+    <section>
+      <div id="status" role="status">Simulatie wordt gestart...</div>
+      <div id="charts"></div>
+    </section>
+  </main>
+  <noscript>JavaScript is vereist voor deze webapp.</noscript>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   python-checks:
-    name: Python and data checks
+    name: Python, web and data checks
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
@@ -24,7 +24,28 @@ jobs:
           python-version: '3.12'
 
       - name: Compile Python scripts
-        run: python -m py_compile climate/hector_interface.py climate/run_simulation.py
+        run: python -m py_compile climate/hector_interface.py climate/run_simulation.py web/server.py
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check JavaScript syntax
+        run: node --check web/app.js
+
+      - name: Check web parameter rendering
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, 'web')
+          import server
+
+          text = server.render_mod({'beta': 0.96, 'tax_shock': 0.1})
+          assert 'beta = 0.96;' in text
+          assert 'endval;\n    tax = 0.1;' in text
+          print('Web parameter rendering: OK')
+          PY
 
       - name: Validate calibration CSV
         run: |

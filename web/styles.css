@@ -1,0 +1,120 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #f4f6f8;
+  color: #17202a;
+}
+
+header {
+  padding: 1.5rem 2rem;
+  background: #123c5a;
+  color: white;
+}
+
+header h1 {
+  margin: 0 0 0.4rem;
+}
+
+header p {
+  margin: 0;
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) 1fr;
+  gap: 1.5rem;
+  padding: 1.5rem 2rem;
+}
+
+aside,
+#charts .chart,
+#status {
+  background: white;
+  border: 1px solid #d8dee4;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+aside h2 {
+  margin-top: 0;
+}
+
+.control {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.control label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.control input {
+  width: 100%;
+}
+
+#reset {
+  width: 100%;
+  padding: 0.6rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: #123c5a;
+  color: white;
+  cursor: pointer;
+}
+
+#status {
+  margin-bottom: 1rem;
+}
+
+#status.error {
+  color: #a40000;
+  border-color: #a40000;
+}
+
+#charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart h3 {
+  margin: 0 0 0.5rem;
+}
+
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: 1fr;
+    padding: 1rem;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background: #111820;
+    color: #e6edf3;
+  }
+
+  aside,
+  #charts .chart,
+  #status {
+    background: #1c2732;
+    border-color: #344454;
+  }
+
+  #reset {
+    background: #4b8bbe;
+  }
+}
