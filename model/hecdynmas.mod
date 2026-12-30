@@ -124,7 +124,7 @@ model;
     // -----------------------------------------------------------------------
     // KAPITAAL ACCUMULATIE EN HULDBRONBEPERKING
     // -----------------------------------------------------------------------
-    K(+1) = (1-delta_k) * K + I;
+    K = (1-delta_k) * K(-1) + I(-1);
     Y = C + I + G;
 
     // -----------------------------------------------------------------------
@@ -186,14 +186,14 @@ steady;
 check;
 
 // =============================================================================
-// PERFECT FORESIGHT SIMULATIE (optioneel)
+// PERFECT FORESIGHT SIMULATIE
 // =============================================================================
-// Om een koolstofbelasting shock te simuleren:
-// 1. Definieer het exogene pad van `tax` (bv. via een aside bestand)
-// 2. Gebruik: simul(periods=200);
-//
-// Voorbeeld: permanente shock van tax=0 naar tax=0.05 bij t=1
-// simul(periods=200);
+endval;
+    tax = 0.05;
+end;
+steady;
+perfect_foresight_setup(periods=200);
+perfect_foresight_solver;
 
 // =============================================================================
 // CALIBRATIE (optioneel)

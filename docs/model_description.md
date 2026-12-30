@@ -29,6 +29,12 @@ Factor vraag:
 - Kapitaal: `R_t = capital_share * Y_t / K_t`
 - Arbeid: `W_t = (1-capital_share-eta_e) * Y_t / L_t`
 
+Kapitaalaccumulatie:
+
+```
+K_t = (1-delta_k)*K_{t-1} + I_{t-1}
+```
+
 ### 3. Energy Sector
 
 Total energy productie:
@@ -110,14 +116,9 @@ octave --no-gui --eval "dynare('hecdynmas.mod')"
 
 De steady state wordt stap voor stap berekend door `hecdynmas_steadystate.m`. Het script lost eerst de economische vergelijkingen op bij een gegeven TFP, daarna de lineaire koolstof- en temperatuurvergelijkingen, en itereert tot TFP en alle variabelen consistent zijn.
 
-### Met koolstofbelasting shock
+### Perfect foresight simulatie
 
-Definieer het pad van `tax` als exogeen proces en gebruik `simul`:
-
-```
-// In het .mod bestand of via de Dynare interface:
-// tax pad: 0, 0.05, 0.05, 0.05, ... (permanente shock van 5%)
-```
+Het model berekent een initiële steady state bij `tax=0` en een terminale steady state bij `tax=0.05`. Daarna wordt een perfect foresight simulatie over 200 perioden uitgevoerd met `perfect_foresight_setup` en `perfect_foresight_solver`. De koolstofbelasting is permanent 0.05 vanaf periode 1.
 
 ## Beperkingen (v1)
 
