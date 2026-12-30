@@ -18,14 +18,14 @@ Dit model bouwt voort op drie bronnen:
 ┌─────────────────────────────────────────────────────────────┐
 │                     HecDynMas Model                         │
 ├─────────────────────────────────────────────────────────────┤
-│  ECONOMische sector (Dynare)                                │
-│  ├── OLG-huishoudens (jaarlijkse perioden)                  │
-│  ├── Finale goederenproductie (CES: clean + dirty)          │
-│  ├── Intermediaire goederen (Cobb-Douglas: K, L)            │
-│  └── Overheid (koolstofbelasting, transfers)                │
+│  ECONOMische sector (Dynare DSGE)                           │
+│  ├── Representatief huishouden (log-utiliteit)              │
+│  ├── Finale sector: Cobb-Douglas (K, L, Energy)             │
+│  ├── Energy sector: clean/dirty split via koolstofbelasting │
+│  └── Overheid (koolstofbelasting, gebalanceerde begroting)  │
 ├─────────────────────────────────────────────────────────────┤
 │  KOPPELING                                                  │
-│  └── Emissies uit dirty productie → Koolstofcyclus          │
+│  └── Emissies (κ × dirty energy) → Koolstofcyclus           │
 ├─────────────────────────────────────────────────────────────┤
 │  KLIMAATMODULE (Hector-geïnspireerd)                        │
 │  ├── Driedelige koolstofcyclus (atmosfeer, upper/lower ocean)│
@@ -39,7 +39,7 @@ Dit model bouwt voort op drie bronnen:
 ### Vereisten
 
 - **Dynare** (versie 4.6 of hoger): https://www.dynare.org/
-- **MATLAB** or **Octave** (Dynare vereist een van beide)
+- **MATLAB** of **Octave** (Dynare vereist een van beide)
 - **Git**
 
 ### Stappen
@@ -64,26 +64,39 @@ Dit model bouwt voort op drie bronnen:
 HecDynMas/
 ├── README.md
 ├── model/
-│   └── hecdynmas.mod          # Hoofd Dynare modelbestand
+│   └── hecdynmas.mod           # Hoofd Dynare modelbestand
 ├── climate/
-│   └── hector_interface.py    # Python coupling met Hector (optioneel)
+│   ├── hector_interface.py     # Python coupling met Hector (stub voor v1)
+│   └── run_simulation.py       # Voorbeeld simulatie script
 ├── data/
 │   └── belgium_calibration.csv # Belgische kalibratieparameters
 └── docs/
-    └── model_description.md   # Gedetailleerde modeldocumentatie
+    └── model_description.md    # Gedetailleerde modeldocumentatie
 ```
 
 ## Kalibratie
 
-Het model is gekalibreerd op Belgische data (1995–2007), analoog aan Jansen (2020):
+Het model is gekalibreerd op Belgische data (1995–2007), analoog aan Jansen (2020), en op DICE-2016R voor de klimaatparameters:
 
 | Parameter | Waarde | Beschrijving |
 |-----------|--------|--------------|
-| α (kapitaalaandeel) | 0.3 | Capital share in production |
-| β (discount factor, jaarlijks) | 0.99 | Time preference |
-| λ (elasticiteit clean/dirty) | 2.0 | Substitutie tussen intermediair |
-| τ_D (koolstofbelasting) | 2.44% | Milieubelasting |
-| ψ (absorptie) | 0.05 | Koolstofabsorptie oceanen |
+| alpha (kapitaalaandeel) | 0.33 | Capital share in production |
+| beta (discount factor, jaarlijks) | 0.99 | Time preference |
+| sigma_e (elasticiteit clean/dirty) | 2.0 | Substitutie tussen energy types |
+| kappa (emissie coëfficient) | 0.02 | GtC per eenheid dirty energy |
+| pi2 (damage parameter) | 0.00236 | Nordhaus DICE-2016R |
+
+Zie `data/belgium_calibration.csv` voor de volledige parameterlijst.
+
+## Status
+
+**v1 (huidige versie):** Vereenvoudigd model met representatieve agent en reduce-vorm energy sector. Doel: startpunt en proof-of-concept.
+
+**v2 (gepland):**
+- Volledige OLG-structuur (55 generaties, Kotlikoff-stijl)
+- Heterogene abilities (high/medium/low) zoals Jansen (2020)
+- Endogene factor allocatie in energy sector
+- Directe Hector-koppeling via Python
 
 ## Licentie
 
