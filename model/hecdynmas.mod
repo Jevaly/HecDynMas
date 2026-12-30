@@ -42,7 +42,7 @@ phi         = 1.0       // Frisch elasticiteit arbeid
 B_e         = 1.0       // Energy technologie parameter
 alpha_i     = 0.33      // Kapitaalaandeel in energy productie
 s_e         = 0.1       // Aandeel van K, L dat naar energy sector gaat
-sigma_e     = 2.0       // Elasticiteit clean/dirty substitutie
+elasticity_e     = 2.0       // Elasticiteit clean/dirty substitutie
 phi_0       = 0.5       // Basis dirty energy share (bij tax=0)
 
 // =============================================================================
@@ -110,7 +110,7 @@ model;
     E = B_e * (s_e*K)^alpha_i * (s_e*L)^(1-alpha_i);
 
     // Dirty energy share: daalt met koolstofbelasting
-    E_d = phi_0 * (1+tax)^(-sigma_e) * E;
+    E_d = phi_0 * (1+tax)^(-elasticity_e) * E;
 
     // Clean energy = total energy - dirty energy
     E_c = E - E_d;

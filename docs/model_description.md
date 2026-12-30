@@ -40,7 +40,7 @@ E_t = B_e * (s_e*K_t)^alpha_i * (s_e*L_t)^(1-alpha_i)
 Clean/dirty split (door koolstofbelasting beïnvloed):
 
 ```
-E_d,t = phi_0 * (1+tax_t)^(-sigma_e) * E_t
+E_d,t = phi_0 * (1+tax_t)^(-elasticity_e) * E_t
 E_c,t = E_t - E_d,t
 ```
 
